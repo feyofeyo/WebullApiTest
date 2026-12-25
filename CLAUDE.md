@@ -23,7 +23,8 @@ src/
   WebullApiTest.Data       Descarga de velas diarias (MarketDataDownloader) y su almacén en SQL Server (MarketDataStore);
                            importador de los CSV de Sharadar (SharadarCsv, SharadarStore).
   WebullApiTest.Backtest   Simulador sin acceso a red: regla (ReboundStrategy), cuenta (Portfolio), criterio (Evaluation);
-                           rotación entre valores (Rotation), segunda búsqueda (RotationSearch) y su examen (RotationExam).
+                           rotación entre valores (Rotation), segunda búsqueda (RotationSearch) y su examen (RotationExam);
+                           seguimiento en simulado (PaperTracking) y grupos de sectores de Webull (WebullSectors).
   WebullApiTest.Console    Consola de pruebas contra la API y comandos `descargar`, `importar-sharadar`, `simular`, `buscar` y `examinar`.
 tests/  WebullApiTest.Client.Tests, WebullApiTest.Data.Tests, WebullApiTest.Backtest.Tests
 ```
@@ -45,7 +46,9 @@ dotnet run -c Release --project src/WebullApiTest.Console -- simular webull
 # Segunda búsqueda (docs/busqueda-2.md): 12 variantes en 1999-2012 y examen de la elegida
 dotnet run -c Release --project src/WebullApiTest.Console -- buscar
 dotnet run -c Release --project src/WebullApiTest.Console -- examinar
-# Las pruebas de MarketDataStore y SharadarStore se omiten si no se define un servidor (crean y borran bases temporales)
+# Seguimiento en simulado de la Estrategia 1 con las 50 líderes (docs/seguimiento.md); "seguir sin-descargar" no usa la red
+dotnet run -c Release --project src/WebullApiTest.Console -- seguir
+# Las pruebas de MarketDataStore, SharadarStore, PaperStore y PaperTracking se omiten si no se define un servidor (crean y borran bases temporales)
 WEBULL_TEST_SQL='Server=.\SQLEXPRESS01;Integrated Security=true;TrustServerCertificate=true' dotnet test WebullApiTest.sln
 # Credenciales (sandbox / paperTrade, se piden en el Developer Console de Webull)
 dotnet user-secrets set "Webull:AppKey" "<key>" --project src/WebullApiTest.Console
@@ -86,6 +89,7 @@ El cuerpo de un POST debe ser JSON compacto y enviarse exactamente igual a como 
 
 - `GetStockBarsAsync` → `POST /market-data/stocks/bars/list` (máx. 20 símbolos y 1200 velas; un símbolo inexistente
   hace fallar toda la petición con `INVALID_SYMBOL`). Historial: velas de minutos hasta 180 días, diarias hasta 1825.
+  Acepta `end_time` (epoch en milisegundos) para paginar hacia atrás; probado con `M5`.
 - `GetMarketSectorsAsync` / `GetMarketSectorStocksAsync` → `GET /market-data/screeners/market-sectors/list` y `/get`.
 
 Límites por endpoint: https://developer.webull.com/apis/docs/rate-limits (datos de mercado: 30/60 s en sandbox, 300/60 s en
@@ -124,6 +128,14 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
   vender y CAT 0.000003 USD por acción. El 0.10% de las simulaciones es casi todo margen para la diferencia entre compra y venta.
 - Segunda búsqueda (tendencia de SPY, rotación de ETF de sector e impulso en acciones): la elegida, 3 ETF con alza de 6 meses, ganó
   183% contra 32% de SPY en 1999-2012, pero 95% contra 224% en el examen de 2013-2022. No se construye el robot con ella.
+- Rebote intradía en Google y en empresas líderes (caída de 2%, 2026-12-25): **descartado**; no cubre el costo ni en velas de 5 minutos
+  ni en 1999-2026. Detalle en `docs/estrategias.md`.
+- Estrategia 1 solo con las 50 acciones más operadas (2026-12-25): **no aprueba**. Ganó 773% contra 493% de SPY en 1998-2022, pero la ventaja no
+  está demostrada y depende de excluir 5 acciones con volumen erróneo. Solo datos futuros pueden confirmarla. Detalle en `docs/estrategias.md`.
+- Seguimiento en simulado de esa variante desde el 2026-12-24, pedido por el usuario (`docs/seguimiento.md`). Regla congelada: no cambiarla ni
+  sacar conclusiones antes de 100 operaciones cerradas. No envía órdenes y solo usa datos de Webull.
+- Pista sin confirmar (2026-12-25): la Estrategia 1 rinde más cuando SPY está más de 5.8% bajo su media de 200. No cambia la regla del
+  seguimiento. Detalle en `docs/estrategias.md`.
 - Los backtests con datos de Webull engañan: no incluyen las empresas que quebraron. Usar Sharadar.
 - Los datos de Sharadar van en una base propia (`WebullApiTestSharadar`): al terminar la licencia basta con borrarla.
 
@@ -137,9 +149,28 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
   - [x] Contratar un mes de Sharadar Prices con historial completo e importarlo (45.8 millones de velas, 9 minutos).
   - [x] Correr la prueba una sola vez (`simular sharadar`): **no aprueba**.
   - [x] Segunda búsqueda, con 12 variantes en 1999-2012 y examen en 2013-2022 (`docs/busqueda-2.md`): **no aprueba**.
-  - [ ] **Siguiente paso:** que el usuario decida si se cierra la búsqueda. Borrar los datos de Sharadar (base
+  - [x] Variantes de la Estrategia 1: intradía, 50 líderes, metas y caídas. Ninguna aprueba; la de 50 líderes pasa a seguimiento simulado.
+  - [ ] **Siguiente paso:** correr el seguimiento (`seguir`). Borrar los datos de Sharadar (base
         `WebullApiTestSharadar` y `datos/sharadar`) en los 30 días siguientes al fin de la suscripción.
 - [ ] **Fases 4 a 7:** órdenes y riesgo, panel web, simulado en vivo y dinero real. Solo si la fase 3 aprueba.
+
+### Pendientes (2026-12-25)
+
+- [ ] **Usuario:** cancelar la renovación de Sharadar (plan Prices mensual, contratado el 2026-12-25), si no lo ha hecho.
+- [x] **Usuario:** cambiar la clave de Sharadar (hecho el 2026-12-25).
+- [ ] **Usuario:** correr `seguir` al menos cada semana, después de las 16:30 de Nueva York.
+- [ ] **Usuario:** aprobar el criterio del seguimiento (revisar una sola vez, a las 100 operaciones cerradas).
+- [ ] **Usuario:** decidir si se agrega al seguimiento la cuenta B: misma regla, pero solo compra con SPY más de 5.8% bajo su media de 200.
+- [ ] Tarea de Windows que corra `seguir` de lunes a viernes a las 17:00 de Nueva York y avise de compras, ventas o errores. El usuario pidió
+      **no crearla todavía**.
+- [ ] Nueva línea: estrategia con **opciones**, que el usuario verá en otro chat. Falta revisar qué datos históricos de opciones hay; los de
+      Sharadar Prices no las incluyen. La decisión "Solo acciones" se tomó para la Estrategia 1.
+- [ ] Borrar los datos de Sharadar cuando el usuario lo pida, a más tardar 30 días después del fin de la suscripción: la base
+      `WebullApiTestSharadar` y la carpeta `datos/sharadar`. Los resultados se conservan y el seguimiento no los necesita.
+
+Estado: ninguna estrategia ha aprobado y no se recomienda usar dinero real. La Estrategia 1 con las 50 líderes está en seguimiento simulado
+desde el 2026-12-24, sin operaciones todavía (`docs/seguimiento.md`). Metas y caídas distintas de 10% ya se probaron y no se adoptan.
+Si surge otra idea con acciones, revisar antes `docs/estrategias.md` y `docs/busqueda-2.md`: todos los años de 1998 a 2026 ya se usaron.
 
 ### Orden del siguiente paso
 
@@ -159,6 +190,8 @@ máximo 10,000 filas por petición, `skip` para paginar). Docs: https://sharadar
 - `stocks` y `funds` (SPY está en `funds`): `ticker,date,open,high,low,close,volume,closeadj,closeunadj,lastupdated`.
 - OHLC y volumen van ajustados solo por splits. Para ajustar también por dividendos y spinoffs, multiplicar OHLC por
   `closeadj / close` (el volumen no). El mínimo de 5 USD debe usar `closeunadj`, el precio real de ese día.
+- El volumen de algunas acciones está mal ajustado por splits inversos: LVLT sale unas 15 veces por encima y SCMR también está inflado.
+  C y AIG están bien. Revisarlo antes de ordenar por dinero operado.
 - `tickers`: 21,107 valores en `table=stocks`, 14,840 deslistados. `sector` tiene 11 valores e `industry` unos 145; son los
   actuales, no los históricos. `category` permite descartar las preferentes.
 - `actions` trae el motivo de salida: `acquisitionby`, `mergerto`, `bankruptcyliquidation`, `regulatorydelisting`,

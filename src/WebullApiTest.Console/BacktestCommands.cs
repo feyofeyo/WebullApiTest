@@ -146,7 +146,7 @@ internal static class BacktestCommands
         }
     }
 
-    private static void Row(string name, PortfolioResult portfolio)
+    internal static void Row(string name, PortfolioResult portfolio)
     {
         var years = (portfolio.Equity.Count - 1) / 252.0;
         var trades = portfolio.Trades.Count == 0 ? "" : $", {portfolio.Trades.Count} operaciones, media {portfolio.Trades.Average():P2}, "

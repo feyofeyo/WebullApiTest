@@ -1,6 +1,6 @@
 namespace WebullApiTest.Backtest;
 
-/// <summary>Ventaja media de las señales de un mes sobre comprar cualquier elegible el mismo día.</summary>
+/// <summary>Ventaja media de las señales de un mes sobre comprar cualquier elegible (o líder) el mismo día.</summary>
 public sealed record MonthlyEdge(int Year, int Month, int Signals, double SignalReturn, double Edge);
 
 public sealed record Criterion(string Name, bool Passed, string Detail);
@@ -24,7 +24,9 @@ public static class Evaluation
     private const int BlockMonths = 3;
 
     /// <summary>Evalúa las señales entre las dos fechas. Null si en ellas no hay señales.</summary>
-    public static EvaluationResult? Run(ReboundStrategy strategy, DateOnly from, DateOnly to)
+    /// <param name="signals">Señales por sesión ya guardadas. Null para calcularlas.</param>
+    public static EvaluationResult? Run(
+        ReboundStrategy strategy, DateOnly from, DateOnly to, Func<int, IReadOnlyList<Signal>>? signals = null)
     {
         var dates = strategy.History.Benchmark.Select(b => b.Date).ToList();
         var first = Math.Max(strategy.FirstSession, dates.FindIndex(d => d >= from));
@@ -33,7 +35,7 @@ public static class Evaluation
         {
             return null;
         }
-        var months = MonthlyEdges(strategy, first, last);
+        var months = MonthlyEdges(strategy, first, last, signals);
         if (months.Count == 0)
         {
             return null;
@@ -47,9 +49,9 @@ public static class Evaluation
             : double.NaN;
         var highCostEdge = edge - (HighCost - Cost);
 
-        var alone = Portfolio.Run(strategy, first, last, Cost, idleInBenchmark: false);
-        var combined = Portfolio.Run(strategy, first, last, Cost, idleInBenchmark: true);
-        var combinedHighCost = Portfolio.Run(strategy, first, last, HighCost, idleInBenchmark: true);
+        var alone = Portfolio.Run(strategy, first, last, Cost, idleInBenchmark: false, signals);
+        var combined = Portfolio.Run(strategy, first, last, Cost, idleInBenchmark: true, signals);
+        var combinedHighCost = Portfolio.Run(strategy, first, last, HighCost, idleInBenchmark: true, signals);
         var benchmark = Portfolio.BuyAndHold(strategy.History, first, last);
 
         Criterion[] criteria =
@@ -72,12 +74,14 @@ public static class Evaluation
         => portfolio.TotalReturn > benchmark.TotalReturn && portfolio.MaxDrawdown >= benchmark.MaxDrawdown - DrawdownTolerance;
 
     /// <summary>Ventaja por mes de la señal. No cuenta las operaciones que siguen abiertas al terminar los datos.</summary>
-    internal static IReadOnlyList<MonthlyEdge> MonthlyEdges(ReboundStrategy strategy, int first, int last)
+    internal static IReadOnlyList<MonthlyEdge> MonthlyEdges(
+        ReboundStrategy strategy, int first, int last, Func<int, IReadOnlyList<Signal>>? source = null)
     {
+        source ??= strategy.Signals;
         var days = Enumerable.Range(first, last - first + 1).AsParallel().AsOrdered().Select(i =>
         {
-            var signals = Returns(strategy, strategy.Signals(i).Select(s => s.Series), i);
-            var all = signals.Count > 0 ? Returns(strategy, strategy.Eligible(i), i).Average() : 0;
+            var signals = Returns(strategy, source(i).Select(s => s.Series), i);
+            var all = signals.Count > 0 ? Returns(strategy, strategy.Eligible(i).Where(s => strategy.CanBuy(s, i)), i).DefaultIfEmpty().Average() : 0;
             return (Date: strategy.History.Benchmark[i].Date, Signals: signals, Base: all);
         }).Where(d => d.Signals.Count > 0).ToList();
 

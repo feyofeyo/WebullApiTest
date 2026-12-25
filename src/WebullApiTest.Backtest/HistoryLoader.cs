@@ -46,6 +46,18 @@ public static class HistoryLoader
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Solo datos de Webull, para el seguimiento en simulado. Webull no dice por qué una acción deja de cotizar: se supone lo peor.
+    /// </summary>
+    public static async Task<MarketHistory> FromWebullAsync(MarketDataStore store, CancellationToken ct = default)
+    {
+        var sectors = (await store.GetStocksAsync(ct).ConfigureAwait(false)).ToDictionary(s => s.Symbol, WebullSectors.Find, StringComparer.Ordinal);
+        var benchmark = (await store.GetBarsAsync(SharadarStore.Benchmark, ct).ConfigureAwait(false)).Select(ToBar).ToList();
+        var bars = store.ReadAllBarsAsync(ct).Select(b => (b.Symbol, ToBar(b)));
+        return await BuildAsync(benchmark, bars, symbol => sectors.GetValueOrDefault(symbol) is { } sector ? (sector, true) : null, ct)
+            .ConfigureAwait(false);
+    }
+
     /// <summary>Ajusta OHLC por dividendos y spinoffs. El volumen en dólares usa el cierre ajustado solo por splits, como el volumen.</summary>
     internal static Bar ToBar(SharadarPrice p)
     {

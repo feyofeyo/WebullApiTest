@@ -17,6 +17,15 @@ public sealed record ReboundOptions
     public double PositionSize { get; init; } = 0.10;
     public int MaxPositions { get; init; } = 8;
     public int MaxPerSector { get; init; } = 2;
+
+    /// <summary>Si se indica, solo compra las acciones con más dinero operado; las demás siguen contando para el promedio del sector.</summary>
+    public int? Leaders { get; init; }
+
+    /// <summary>Sesiones previas al mes con las que se eligen las líderes.</summary>
+    public int LeaderSessions { get; init; } = 252;
+
+    /// <summary>No cuentan como líderes: clases repetidas de una empresa o acciones con volumen erróneo en la fuente.</summary>
+    public IReadOnlySet<string> NotLeaders { get; init; } = new HashSet<string> { "GOOG" };
 }
 
 /// <summary>Señal al cierre de una sesión. <c>Relative</c> es el rendimiento frente al resto de su sector.</summary>
@@ -35,6 +44,7 @@ public sealed class ReboundStrategy
     private readonly ReboundOptions _options;
     private readonly bool[] _weak;
     private readonly List<PriceSeries>[] _eligible;
+    private readonly HashSet<PriceSeries>[]? _leaders;
 
     public ReboundStrategy(MarketHistory history, ReboundOptions? options = null)
     {
@@ -42,6 +52,7 @@ public sealed class ReboundStrategy
         _options = options ?? new ReboundOptions();
         _weak = FindWeakSessions();
         _eligible = FindEligible();
+        _leaders = _options.Leaders is { } count ? FindLeaders(count) : null;
     }
 
     public MarketHistory History => _history;
@@ -55,6 +66,9 @@ public sealed class ReboundStrategy
 
     /// <summary>Acciones elegibles al cierre de una sesión de mercado débil (vacío en las demás).</summary>
     public IReadOnlyList<PriceSeries> Eligible(int session) => _eligible[session];
+
+    /// <summary>Se puede comprar: es líder ese mes, o la regla no se limita a las líderes.</summary>
+    public bool CanBuy(PriceSeries series, int session) => _leaders is null || _leaders[session].Contains(series);
 
     /// <summary>Señales al cierre de la sesión; primero la que más cayó frente a su sector.</summary>
     public IReadOnlyList<Signal> Signals(int session)
@@ -72,7 +86,7 @@ public sealed class ReboundStrategy
             foreach (var (series, value) in returns)
             {
                 var relative = value - ((sum - value) / peers);
-                if (relative <= -_options.Drop)
+                if (relative <= -_options.Drop && CanBuy(series, session))
                 {
                     signals.Add(new Signal(series, relative));
                 }
@@ -131,6 +145,33 @@ public sealed class ReboundStrategy
             weak[i] = i >= FirstSession && close < sum / _options.TrendSessions;
         }
         return weak;
+    }
+
+    /// <summary>Líderes de cada sesión. Se eligen al empezar el mes, solo con sesiones anteriores.</summary>
+    private HashSet<PriceSeries>[] FindLeaders(int count)
+    {
+        var leaders = new HashSet<PriceSeries>[_history.Sessions];
+        for (var i = 0; i < leaders.Length; i++)
+        {
+            if (i > 0 && _history.Benchmark[i].Date.Month == _history.Benchmark[i - 1].Date.Month)
+            {
+                leaders[i] = leaders[i - 1];
+                continue;
+            }
+            leaders[i] = [.. _history.Series.Where(s => s.HasBar(i - 1) && !_options.NotLeaders.Contains(s.Symbol))
+                .OrderByDescending(s => TradedBefore(s, i)).Take(count)];
+        }
+        return leaders;
+    }
+
+    private double TradedBefore(PriceSeries series, int session)
+    {
+        double sum = 0;
+        for (var k = Math.Max(series.First, session - _options.LeaderSessions); k < session; k++)
+        {
+            sum += series.DollarVolume(k); // Cero en las sesiones sin vela.
+        }
+        return sum;
     }
 
     private List<PriceSeries>[] FindEligible()

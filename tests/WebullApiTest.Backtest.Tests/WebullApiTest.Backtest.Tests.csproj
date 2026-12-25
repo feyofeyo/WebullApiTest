@@ -22,4 +22,8 @@
     <ProjectReference Include="..\..\src\WebullApiTest.Backtest\WebullApiTest.Backtest.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\WebullApiTest.Data.Tests\SqlFactAttribute.cs" Link="SqlFactAttribute.cs" />
+  </ItemGroup>
+
 </Project>

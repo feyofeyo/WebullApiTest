@@ -29,6 +29,8 @@ switch (args)
         return await BacktestCommands.ExamAsync(sharadar);
     case ["simular", "webull"]:
         return await BacktestCommands.SimulateWebullAsync(marketData, sharadar);
+    case ["seguir", "sin-descargar"]:
+        return await PaperCommand.RunAsync(marketData);
     case ["importar-sharadar" or "simular", ..]:
         Console.WriteLine("Uso: importar-sharadar <carpeta con los CSV o ZIP> | simular sharadar | simular webull | buscar | examinar");
         return 1;
@@ -61,6 +63,13 @@ try
         }
         await DownloadCommand.RunAsync(client, options.Host, marketData, minMarketValue);
         return 0;
+    }
+
+    // Seguimiento en simulado: pone al día las velas y luego guarda las señales. No envía órdenes.
+    if (args is ["seguir"])
+    {
+        await DownloadCommand.RunAsync(client, options.Host, marketData, 300_000_000m);
+        return await PaperCommand.RunAsync(marketData);
     }
 
     Console.WriteLine($"GET https://{options.Host}/trading/accounts/list");

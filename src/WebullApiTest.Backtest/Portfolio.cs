@@ -3,6 +3,9 @@ namespace WebullApiTest.Backtest;
 /// <summary>Valor de la cuenta al cierre de cada sesión, empezando en 1, y rendimiento neto de las operaciones cerradas.</summary>
 public sealed record PortfolioResult(IReadOnlyList<double> Equity, IReadOnlyList<double> Trades)
 {
+    /// <summary>Compras en orden, con las que siguen abiertas al final.</summary>
+    public IReadOnlyList<PortfolioPosition> Positions { get; init; } = [];
+
     public double TotalReturn => Equity[^1] - 1;
 
     /// <summary>Mayor caída desde un máximo, en negativo.</summary>
@@ -20,6 +23,9 @@ public sealed record PortfolioResult(IReadOnlyList<double> Equity, IReadOnlyList
     }
 }
 
+/// <summary>Compra de la cuenta. <c>LastPrice</c> es el último cierre conocido mientras estuvo abierta.</summary>
+public sealed record PortfolioPosition(PriceSeries Series, Trade Trade, double LastPrice);
+
 public static class Portfolio
 {
     private sealed record Position(PriceSeries Series, Trade Trade, double Shares)
@@ -29,14 +35,18 @@ public static class Portfolio
 
     /// <summary>
     /// Simula la cuenta desde el cierre de <paramref name="from"/> hasta el de <paramref name="to"/>. El dinero sin usar queda
-    /// en efectivo sin intereses o, con <paramref name="idleInBenchmark"/>, en SPY.
+    /// en efectivo sin intereses o, con <paramref name="idleInBenchmark"/>, en SPY. Con <paramref name="signals"/> se usan esas
+    /// señales por sesión en vez de calcularlas.
     /// </summary>
-    public static PortfolioResult Run(ReboundStrategy strategy, int from, int to, double cost, bool idleInBenchmark)
+    public static PortfolioResult Run(ReboundStrategy strategy, int from, int to, double cost, bool idleInBenchmark,
+        Func<int, IReadOnlyList<Signal>>? signals = null)
     {
+        signals ??= strategy.Signals;
         var options = strategy.Options;
         var benchmark = strategy.History.Benchmark;
         double cash = 1;
         var positions = new List<Position>();
+        var opened = new List<Position>();
         var equity = new List<double> { 1 };
         var trades = new List<double>();
         for (var i = from + 1; i <= to; i++)
@@ -46,7 +56,7 @@ public static class Portfolio
                 cash *= benchmark[i].Open / benchmark[i - 1].Close;
             }
             // Las posiciones que cerraron en la sesión anterior ya dejaron su lugar libre.
-            foreach (var signal in strategy.Signals(i - 1))
+            foreach (var signal in signals(i - 1))
             {
                 if (positions.Count >= options.MaxPositions)
                 {
@@ -64,7 +74,9 @@ public static class Portfolio
                     break;
                 }
                 cash -= amount;
-                positions.Add(new Position(signal.Series, trade, amount / trade.EntryPrice));
+                var position = new Position(signal.Series, trade, amount / trade.EntryPrice);
+                positions.Add(position);
+                opened.Add(position);
             }
             if (idleInBenchmark)
             {
@@ -86,7 +98,10 @@ public static class Portfolio
             positions.RemoveAll(p => p.Trade.Exit == i);
             equity.Add(cash + positions.Sum(p => p.Shares * p.LastPrice));
         }
-        return new PortfolioResult(equity, trades);
+        return new PortfolioResult(equity, trades)
+        {
+            Positions = [.. opened.Select(p => new PortfolioPosition(p.Series, p.Trade, p.LastPrice))],
+        };
     }
 
     /// <summary>Comprar SPY al cierre de <paramref name="from"/> y mantenerlo.</summary>

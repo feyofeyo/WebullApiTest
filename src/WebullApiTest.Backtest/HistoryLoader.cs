@@ -10,11 +10,29 @@ public static class HistoryLoader
     {
         var stocks = (await store.GetCommonStocksAsync(ct).ConfigureAwait(false)).ToDictionary(t => t.Ticker, StringComparer.Ordinal);
         var acquired = await store.GetAcquiredAsync(ct).ConfigureAwait(false);
-        var benchmark = await store.ReadBenchmarkAsync(to, ct).Select(ToBar).ToListAsync(ct).ConfigureAwait(false);
+        var benchmark = await store.ReadPricesAsync(SharadarStore.Benchmark, to, ct).Select(ToBar).ToListAsync(ct).ConfigureAwait(false);
         var bars = store.ReadPricesAsync(to, minDollarVolume, ct).Select(p => (p.Ticker, ToBar(p)));
         return await BuildAsync(benchmark, bars, symbol => stocks.TryGetValue(symbol, out var stock)
             ? (stock.Sector!, stock.IsDelisted && !acquired.Contains(symbol))
             : null, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Solo el calendario y SPY, para las reglas que no usan acciones.</summary>
+    public static async Task<MarketHistory> BenchmarkOnlyAsync(SharadarStore store, DateOnly to, CancellationToken ct = default)
+        => new(await store.ReadPricesAsync(SharadarStore.Benchmark, to, ct).Select(ToBar).ToListAsync(ct).ConfigureAwait(false));
+
+    /// <summary>ETF de sector, colocados en el calendario del historial.</summary>
+    public static async Task<IReadOnlyList<PriceSeries>> SectorFundsAsync(
+        SharadarStore store, MarketHistory history, DateOnly to, CancellationToken ct = default)
+    {
+        var funds = new List<PriceSeries>();
+        foreach (var ticker in SharadarStore.SectorFunds)
+        {
+            var bars = await store.ReadPricesAsync(ticker, to, ct).Select(ToBar).ToListAsync(ct).ConfigureAwait(false);
+            funds.Add(history.Place(ticker, ticker, false, bars)
+                ?? throw new InvalidOperationException($"No hay velas de {ticker}. Hay que volver a importar los datos."));
+        }
+        return funds;
     }
 
     /// <summary>Velas de Webull con los sectores de Sharadar, para comparar ambas fuentes.</summary>

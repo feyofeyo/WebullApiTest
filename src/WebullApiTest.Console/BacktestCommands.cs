@@ -50,6 +50,62 @@ internal static class BacktestCommands
         return 0;
     }
 
+    /// <summary>Segunda búsqueda (docs/busqueda-2.md), solo con los años de búsqueda. No carga nada posterior.</summary>
+    public static async Task<int> SearchAsync(string connectionString)
+    {
+        var from = new DateOnly(1999, 1, 1);
+        var to = new DateOnly(2012, 12, 31);
+        var store = new SharadarStore(connectionString);
+        var history = await HistoryLoader.FromSharadarAsync(store, to, new ReboundOptions().MinDollarVolume);
+        var search = new RotationSearch(history, await HistoryLoader.SectorFundsAsync(store, history, to));
+        var results = search.Rules.Select(rule => search.Run(rule, from, to)).ToList();
+        foreach (var r in results)
+        {
+            Console.WriteLine($"{r.Rule.Family}. {r.Rule.Name,-32} desde {history.Benchmark[r.From].Date:yyyy-MM-dd} | total {r.LowCost.TotalReturn,7:P0}, "
+                + $"con 0.30% {r.HighCost.TotalReturn,7:P0} (anual {r.HighCostAnnual,6:P1}), caída {r.HighCost.MaxDrawdown,6:P1} | "
+                + $"SPY {r.Benchmark.TotalReturn,5:P0}, caída {r.Benchmark.MaxDrawdown,6:P1} | {(r.BeatsBenchmark ? "gana" : "pierde")}, puntaje {r.Score:F2}");
+        }
+        var winner = RotationSearch.Select(results);
+        Console.WriteLine(winner is null ? "Ninguna variante pasa al examen." : $"Pasa al examen: {winner.Rule.Family}. {winner.Rule.Name}");
+        return 0;
+    }
+
+    /// <summary>Examen único de la variante que pasó la segunda búsqueda.</summary>
+    public static async Task<int> ExamAsync(string connectionString)
+    {
+        var last = new DateOnly(2026, 12, 31);
+        var store = new SharadarStore(connectionString);
+        var history = await HistoryLoader.BenchmarkOnlyAsync(store, last);
+        var funds = await HistoryLoader.SectorFundsAsync(store, history, last);
+        var search = new RotationSearch(history, funds);
+        var rule = search.Rules.Single(r => r.Name == "3 ETF, alza de 6 meses");
+
+        Console.WriteLine($"EXAMEN: {rule.Family}. {rule.Name}");
+        var exam = Run(new DateOnly(2012, 12, 31), new DateOnly(2022, 12, 31));
+        Console.WriteLine(exam.Passed ? "RESULTADO: APRUEBA" : "RESULTADO: NO APRUEBA");
+        Console.WriteLine();
+        Console.WriteLine("APARTE, NO DECIDE");
+        Run(new DateOnly(2022, 12, 30), last);
+        return 0;
+
+        RotationExamResult Run(DateOnly from, DateOnly to)
+        {
+            var result = RotationExam.Run(search, rule,
+                (_, random) => [.. funds.OrderBy(_ => random.Next()).Take(rule.Slots)],
+                history, from, to);
+            Row("Comprar y mantener SPY", result.Result.Benchmark);
+            Row("Variante, costo 0.10%", result.Result.LowCost);
+            Row("Variante, costo 0.30%", result.Result.HighCost);
+            Console.WriteLine($"  Al azar: mediana {result.RandomMedian:P1}, percentil 95 {result.RandomTop:P1}");
+            Console.WriteLine("  " + string.Join(" | ", result.Years.Select(y => $"{y.Year}: {y.Strategy:P1} / SPY {y.Benchmark:P1}")));
+            foreach (var criterion in result.Criteria)
+            {
+                Console.WriteLine($"  [{(criterion.Passed ? "sí" : "no")}] {criterion.Name}: {criterion.Detail}");
+            }
+            return result;
+        }
+    }
+
     public static async Task<int> SimulateWebullAsync(string marketData, string sharadar)
     {
         var history = await HistoryLoader.FromWebullAsync(new MarketDataStore(marketData), new SharadarStore(sharadar));

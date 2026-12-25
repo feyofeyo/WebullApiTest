@@ -23,10 +23,14 @@ switch (args)
         return await BacktestCommands.ImportAsync(sharadar, folder);
     case ["simular", "sharadar"]:
         return await BacktestCommands.SimulateSharadarAsync(sharadar);
+    case ["buscar"]:
+        return await BacktestCommands.SearchAsync(sharadar);
+    case ["examinar"]:
+        return await BacktestCommands.ExamAsync(sharadar);
     case ["simular", "webull"]:
         return await BacktestCommands.SimulateWebullAsync(marketData, sharadar);
     case ["importar-sharadar" or "simular", ..]:
-        Console.WriteLine("Uso: importar-sharadar <carpeta con los CSV o ZIP> | simular sharadar | simular webull");
+        Console.WriteLine("Uso: importar-sharadar <carpeta con los CSV o ZIP> | simular sharadar | simular webull | buscar | examinar");
         return 1;
 }
 

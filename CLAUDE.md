@@ -22,8 +22,9 @@ src/
   WebullApiTest.Client     Firma (WebullSigner), cliente HTTP (WebullClient) y opciones.
   WebullApiTest.Data       Descarga de velas diarias (MarketDataDownloader) y su almacén en SQL Server (MarketDataStore);
                            importador de los CSV de Sharadar (SharadarCsv, SharadarStore).
-  WebullApiTest.Backtest   Simulador sin acceso a red: regla (ReboundStrategy), cuenta (Portfolio), criterio (Evaluation).
-  WebullApiTest.Console    Consola de pruebas contra la API y comandos `descargar`, `importar-sharadar` y `simular`.
+  WebullApiTest.Backtest   Simulador sin acceso a red: regla (ReboundStrategy), cuenta (Portfolio), criterio (Evaluation);
+                           rotación entre valores (Rotation), segunda búsqueda (RotationSearch) y su examen (RotationExam).
+  WebullApiTest.Console    Consola de pruebas contra la API y comandos `descargar`, `importar-sharadar`, `simular`, `buscar` y `examinar`.
 tests/  WebullApiTest.Client.Tests, WebullApiTest.Data.Tests, WebullApiTest.Backtest.Tests
 ```
 
@@ -41,6 +42,9 @@ dotnet run -c Release --project src/WebullApiTest.Console -- importar-sharadar <
 # Estrategia 1 con el criterio aprobado. "webull" usa las velas de Webull (años ya vistos) y sirve para comprobar el simulador
 dotnet run -c Release --project src/WebullApiTest.Console -- simular sharadar
 dotnet run -c Release --project src/WebullApiTest.Console -- simular webull
+# Segunda búsqueda (docs/busqueda-2.md): 12 variantes en 1999-2012 y examen de la elegida
+dotnet run -c Release --project src/WebullApiTest.Console -- buscar
+dotnet run -c Release --project src/WebullApiTest.Console -- examinar
 # Las pruebas de MarketDataStore y SharadarStore se omiten si no se define un servidor (crean y borran bases temporales)
 WEBULL_TEST_SQL='Server=.\SQLEXPRESS01;Integrated Security=true;TrustServerCertificate=true' dotnet test WebullApiTest.sln
 # Credenciales (sandbox / paperTrade, se piden en el Developer Console de Webull)
@@ -118,6 +122,8 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
 - La Estrategia 1 con stop (10% o 20%) o hasta 60 sesiones tampoco pasó en 1998-2012; el stop empeora el resultado.
 - Costos de Webull en EE. UU. (https://www.webull.com/pricing, 2026-12-25): sin comisión en acciones y ETF; SEC 0.00206% del monto al
   vender y CAT 0.000003 USD por acción. El 0.10% de las simulaciones es casi todo margen para la diferencia entre compra y venta.
+- Segunda búsqueda (tendencia de SPY, rotación de ETF de sector e impulso en acciones): la elegida, 3 ETF con alza de 6 meses, ganó
+  183% contra 32% de SPY en 1999-2012, pero 95% contra 224% en el examen de 2013-2022. No se construye el robot con ella.
 - Los backtests con datos de Webull engañan: no incluyen las empresas que quebraron. Usar Sharadar.
 - Los datos de Sharadar van en una base propia (`WebullApiTestSharadar`): al terminar la licencia basta con borrarla.
 
@@ -130,7 +136,9 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
         exacta y el resultado que cuenta como aprobado.
   - [x] Contratar un mes de Sharadar Prices con historial completo e importarlo (45.8 millones de velas, 9 minutos).
   - [x] Correr la prueba una sola vez (`simular sharadar`): **no aprueba**.
-  - [ ] **Siguiente paso:** segunda búsqueda, con 12 variantes en 1999-2012 y examen en 2013-2022 (`docs/busqueda-2.md`).
+  - [x] Segunda búsqueda, con 12 variantes en 1999-2012 y examen en 2013-2022 (`docs/busqueda-2.md`): **no aprueba**.
+  - [ ] **Siguiente paso:** que el usuario decida si se cierra la búsqueda. Borrar los datos de Sharadar (base
+        `WebullApiTestSharadar` y `datos/sharadar`) en los 30 días siguientes al fin de la suscripción.
 - [ ] **Fases 4 a 7:** órdenes y riesgo, panel web, simulado en vivo y dinero real. Solo si la fase 3 aprueba.
 
 ### Orden del siguiente paso

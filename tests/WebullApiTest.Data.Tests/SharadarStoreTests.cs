@@ -73,7 +73,7 @@ public sealed class SharadarStoreTests : IAsyncLifetime
         Assert.Equal(["A", "B"], (await store.GetCommonStocksAsync()).Select(t => t.Ticker));
         Assert.Equal(["B"], await store.GetAcquiredAsync());
         Assert.Equal([2, 3], (await store.ReadPricesAsync(to, 20_000_000).ToListAsync()).Select(p => p.Date.Day)); // Solo A alcanza el volumen.
-        Assert.Equal(300, Assert.Single(await store.ReadBenchmarkAsync(to).ToListAsync()).Close);
+        Assert.Equal(300, Assert.Single(await store.ReadPricesAsync(SharadarStore.Benchmark, to).ToListAsync()).Close);
 
         await WriteAsync("stocks.csv", PriceHeader);
         await Assert.ThrowsAsync<InvalidDataException>(() => store.ImportAsync(_folder));

@@ -74,6 +74,15 @@ public sealed class MarketHistory
     /// <summary>Agrega una acción con sus velas en orden de fecha. Ignora las de días que no son sesión.</summary>
     public void Add(string symbol, string sector, bool lostOnDelisting, IEnumerable<Bar> bars)
     {
+        if (Place(symbol, sector, lostOnDelisting, bars) is { } series)
+        {
+            _series.Add(series);
+        }
+    }
+
+    /// <summary>Coloca unas velas en el calendario sin agregarlas a las acciones (para los ETF). Null si ninguna coincide.</summary>
+    public PriceSeries? Place(string symbol, string sector, bool lostOnDelisting, IEnumerable<Bar> bars)
+    {
         var placed = new List<(int, Bar)>();
         foreach (var bar in bars)
         {
@@ -82,9 +91,6 @@ public sealed class MarketHistory
                 placed.Add((session, bar));
             }
         }
-        if (placed.Count > 0)
-        {
-            _series.Add(new PriceSeries(symbol, sector, lostOnDelisting, placed));
-        }
+        return placed.Count > 0 ? new PriceSeries(symbol, sector, lostOnDelisting, placed) : null;
     }
 }

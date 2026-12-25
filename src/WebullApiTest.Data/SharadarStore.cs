@@ -16,11 +16,15 @@ public sealed class SharadarStore(string connectionString)
     public const string DefaultConnectionString =
         @"Server=.\SQLEXPRESS01;Database=WebullApiTestSharadar;Integrated Security=true;TrustServerCertificate=true";
 
-    /// <summary>ETF que se importa de la tabla de fondos: da el calendario y la referencia del mercado.</summary>
+    /// <summary>ETF que da el calendario y la referencia del mercado.</summary>
     public const string Benchmark = "SPY";
 
+    /// <summary>ETF de los sectores del S&amp;P 500 que existen desde 1998.</summary>
+    public static readonly IReadOnlyList<string> SectorFunds = ["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
+
     private const int BatchSize = 50_000;
-    private static readonly HashSet<string> Funds = [Benchmark];
+    // De la tabla de fondos solo se importan estos.
+    private static readonly HashSet<string> Funds = [Benchmark, .. SectorFunds];
 
     /// <summary>
     /// Reemplaza todo lo guardado por los archivos <c>stocks*</c>, <c>funds*</c>, <c>tickers*</c> y <c>actions*</c>
@@ -66,7 +70,7 @@ public sealed class SharadarStore(string connectionString)
                 Value        float       NULL);
             """, ct).ConfigureAwait(false);
 
-        long invalid = 0, benchmarkPrices = 0;
+        long invalid = 0, benchmarkPrices = 0, fundPrices = 0;
         var tickerCount = await CopyAsync(connection, "dbo.Tickers_new",
             [typeof(string), typeof(string), typeof(string), typeof(string), typeof(string), typeof(bool)],
             Concat(tickers, f => SharadarCsv.ReadTickersAsync(f, Funds, ct)),
@@ -81,7 +85,7 @@ public sealed class SharadarStore(string connectionString)
             p => [p.Ticker, p.Date.ToDateTime(TimeOnly.MinValue), p.Open, p.High, p.Low, p.Close, p.Volume, p.CloseAdj, p.CloseUnadj],
             n => progress?.Report($"{n:N0} velas"), ct).ConfigureAwait(false);
 
-        if (priceCount == benchmarkPrices || benchmarkPrices == 0)
+        if (priceCount == fundPrices || benchmarkPrices == 0)
         {
             throw new InvalidDataException($"{folder}: no hay velas válidas de acciones o de {Benchmark}. Se conserva lo anterior.");
         }
@@ -118,7 +122,8 @@ public sealed class SharadarStore(string connectionString)
             {
                 if (Funds.Contains(price.Ticker) && price.IsValid)
                 {
-                    benchmarkPrices++;
+                    fundPrices++;
+                    benchmarkPrices += price.Ticker == Benchmark ? 1 : 0;
                     yield return price;
                 }
             }
@@ -171,9 +176,9 @@ public sealed class SharadarStore(string connectionString)
             Ticker IN (SELECT Ticker FROM dbo.Prices WHERE Date <= @to GROUP BY Ticker HAVING MAX([Close] * Volume) >= @min)
             """, to, new SqlParameter("@min", SqlDbType.Float) { Value = minDollarVolume }, ct);
 
-    /// <summary>Velas de SPY hasta <paramref name="to"/>.</summary>
-    public IAsyncEnumerable<SharadarPrice> ReadBenchmarkAsync(DateOnly to, CancellationToken ct = default)
-        => ReadAsync("Ticker = @ticker", to, new SqlParameter("@ticker", SqlDbType.VarChar, 20) { Value = Benchmark }, ct);
+    /// <summary>Velas de un solo símbolo hasta <paramref name="to"/>.</summary>
+    public IAsyncEnumerable<SharadarPrice> ReadPricesAsync(string ticker, DateOnly to, CancellationToken ct = default)
+        => ReadAsync("Ticker = @ticker", to, new SqlParameter("@ticker", SqlDbType.VarChar, 20) { Value = ticker }, ct);
 
     private async IAsyncEnumerable<SharadarPrice> ReadAsync(
         string filter, DateOnly to, SqlParameter parameter, [EnumeratorCancellation] CancellationToken ct)

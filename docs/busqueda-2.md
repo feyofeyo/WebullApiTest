@@ -1,6 +1,6 @@
 # Segunda búsqueda de estrategia
 
-**Estado (2026-12-25): aprobada por el usuario.** No cambiar variantes, periodos ni criterio después de ver resultados.
+**Estado (2026-12-25): terminada. La variante elegida no aprobó el examen.** Variantes, periodos y criterio se aprobaron antes de correrla.
 
 ## Periodos
 
@@ -60,3 +60,41 @@ Si ninguna cumple, no hay examen y la búsqueda termina.
 - **Salidas de bolsa:** al último precio, con 30% menos si no la compraron; el dinero espera en efectivo hasta la siguiente revisión.
   Una acción suspendida se conserva hasta que vuelva a cotizar.
 - **Punto 3 del examen:** se quita, a la variante y a SPY, el año en que la variante le sacó más diferencia.
+- **Examen:** empieza en la revisión del 2012-12-31, para contar 2013 completo. Las carteras al azar invierten solo en los meses en que la
+  variante lo hace, con la misma cantidad de ETF.
+
+## Resultado de la búsqueda (2026-12-25)
+
+Con costo de 0.30%, hasta 2012-12-31 (comando `buscar`). La caída de SPY fue de -55.2%.
+
+| Variante | Desde | Total | SPY | Mayor caída | Anual / caída |
+|---|---|---|---|---|---|
+| A. Media de 100, semanal | 1999-01-08 | 14% | 43% | -46.5% | 0.02 |
+| A. Media de 100, mensual | 1999-01-29 | 65% | 43% | -30.9% | 0.12 |
+| A. Media de 200, semanal | 1999-01-08 | 17% | 43% | -33.0% | 0.03 |
+| A. Media de 200, mensual | 1999-01-29 | 149% | 43% | -17.3% | 0.39 |
+| B. 2 ETF, 6 meses | 1999-06-30 | 180% | 32% | -22.0% | 0.36 |
+| **B. 3 ETF, 6 meses** | 1999-06-30 | 183% | 32% | -17.6% | **0.46** |
+| B. 2 ETF, 12 meses | 1999-12-31 | 148% | 23% | -20.8% | 0.35 |
+| B. 3 ETF, 12 meses | 1999-12-31 | 131% | 23% | -20.8% | 0.32 |
+| C. 10 acciones, 6 meses | 1999-01-29 | 259% | 43% | -69.5% | 0.14 |
+| C. 20 acciones, 6 meses | 1999-01-29 | 316% | 43% | -65.5% | 0.16 |
+| C. 10 acciones, 12 meses | 1999-01-29 | 424% | 43% | -65.8% | 0.19 |
+| C. 20 acciones, 12 meses | 1999-01-29 | 382% | 43% | -57.7% | 0.21 |
+
+Pasa al examen **B. 3 ETF, alza de 6 meses**. La familia A queda fuera: solo 2 de sus 4 variantes ganaron más que SPY.
+
+## Resultado del examen (2026-12-25): NO APRUEBA
+
+Del 2012-12-31 al 2022-12-30, con costo de 0.30% (comando `examinar`):
+
+| | Total | Anual | Mayor caída |
+|---|---|---|---|
+| Comprar y mantener SPY | 223.6% | 12.5% | -33.7% |
+| B. 3 ETF, alza de 6 meses | 94.6% | 6.9% | -23.3% |
+
+- Punto 1, no: gana menos de la mitad que SPY. Punto 2, sí. Punto 3, no: 120.6% contra 295.4%.
+- Punto 4, no: el percentil 95 de las carteras al azar fue 105.8% (mediana de 60.6%).
+- Aparte, 2023 a 2026: 13.5% contra 103.6% de SPY, y peor que la mediana al azar (30.4%).
+- El cálculo de la búsqueda se verificó con una implementación independiente (183.5% y -17.6%).
+- 2013-2022 ya se usó como examen. Presentar ahí otra variante de esta lista sería elegir después de ver el resultado.

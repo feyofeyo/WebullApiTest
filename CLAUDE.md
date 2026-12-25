@@ -114,6 +114,28 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
   - [ ] Correr la prueba una sola vez con 1998-2024. Si no aprueba, no se construye el robot con esta idea.
 - [ ] **Fases 4 a 7:** órdenes y riesgo, panel web, simulado en vivo y dinero real. Solo si la fase 3 aprueba.
 
+### Orden del siguiente paso
+
+1. Revisar el formato de la muestra y comparar sus precios con los de Webull que ya están en la base.
+2. Proponer la regla exacta y el criterio de aprobación, esperar el visto bueno del usuario y anotarlos aquí.
+3. Programar el importador y el simulador, con sus pruebas.
+4. Decir si ya conviene contratar el mes de Sharadar. No contratar ni pagar nada sin que el usuario lo decida.
+
+### Cómo se hizo la primera búsqueda
+
+Para que el simulador pueda reproducirla:
+
+- **Acciones elegibles cada día:** precio de al menos 5 USD, volumen promedio de 20 sesiones de al menos 20 millones de USD
+  diarios y 200 sesiones seguidas de datos (unas 1,600 acciones por día).
+- **Señal:** rendimiento de 5 sesiones menos el promedio de las demás elegibles de su sector (mínimo 5 en el sector).
+- **Entrada:** en la apertura de la sesión siguiente a la señal. **Costo:** 0.10% por operación completa.
+- **Salida:** meta, stop o máximo de sesiones, lo que ocurra primero. Si meta y stop caen en la misma vela, cuenta el stop;
+  si abre más allá de cualquiera de los dos, se sale al precio de apertura.
+- **Comparación:** contra comprar cualquier elegible ese mismo día con la misma salida, y contra comprar y mantener SPY.
+- **Cartera:** límites de riesgo de "Decisiones"; si sobran señales, primero la que más cayó contra su sector.
+- **Periodos:** ajuste 2023-2024 (la media de 200 días consume 2022) y examen 2025-2026.
+- **Sin probar:** el filtro de reportes trimestrales (se usó el volumen inusual como sustituto).
+
 Licencia de Sharadar (https://sharadar.com/terms): uso personal; con plan mensual hay que borrar los datos en los 30 días
 siguientes al fin de la suscripción (los resultados se conservan). No subir los datos al repo ni enviar tablas completas a
 servicios de IA.

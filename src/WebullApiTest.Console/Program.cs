@@ -56,6 +56,15 @@ try
     var openOrdersJson = await client.GetOpenOrdersAsync(accountId);
     using var openOrders = JsonDocument.Parse(openOrdersJson);
     Console.WriteLine(JsonSerializer.Serialize(openOrders, indented));
+
+    // Historial de los últimos 7 días.
+    var endTime = DateTimeOffset.UtcNow;
+    var startTime = endTime.AddDays(-7);
+    Console.WriteLine();
+    Console.WriteLine($"GET https://{options.Host}/trading/orders/historical-orders/list?account_id={accountId} (últimos 7 días)");
+    var historyJson = await client.GetOrderHistoryAsync(accountId, startTime, endTime);
+    using var history = JsonDocument.Parse(historyJson);
+    Console.WriteLine(JsonSerializer.Serialize(history, indented));
     return 0;
 }
 catch (HttpRequestException ex)

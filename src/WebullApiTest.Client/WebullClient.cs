@@ -42,6 +42,34 @@ public sealed class WebullClient : IDisposable
         return GetAsync("/trading/assets/balances/get", query, ct);
     }
 
+    /// <summary>
+    /// Posiciones abiertas de una cuenta.
+    /// Ref: https://developer.webull.com/apis/docs/reference/account-position
+    /// </summary>
+    /// <param name="accountId">Id de la cuenta, obtenido de <see cref="GetAccountListAsync"/>.</param>
+    public Task<string> GetAccountPositionsAsync(string accountId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        return GetAsync("/trading/assets/positions/list", new Dictionary<string, string> { ["account_id"] = accountId }, ct);
+    }
+
+    /// <summary>
+    /// Órdenes abiertas (pendientes) de una cuenta, paginadas.
+    /// Ruta y parámetros del SDK oficial de Python: <c>webull/trade/request/v3/get_order_open_request_v2.py</c>.
+    /// </summary>
+    /// <param name="accountId">Id de la cuenta, obtenido de <see cref="GetAccountListAsync"/>.</param>
+    /// <param name="paginationKey">Clave de la página siguiente, tomada de la respuesta anterior. Null para la primera página.</param>
+    public Task<string> GetOpenOrdersAsync(string accountId, string? paginationKey = null, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        var query = new Dictionary<string, string> { ["account_id"] = accountId };
+        if (!string.IsNullOrEmpty(paginationKey))
+        {
+            query["pagination_key"] = paginationKey;
+        }
+        return GetAsync("/trading/orders/open-orders/list", query, ct);
+    }
+
     public Task<string> GetAsync(string path, IDictionary<string, string>? query = null, CancellationToken ct = default)
         => SendAsync(HttpMethod.Get, path, query, null, ct);
 

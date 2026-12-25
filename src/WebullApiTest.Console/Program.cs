@@ -44,6 +44,18 @@ try
     var balanceJson = await client.GetAccountBalanceAsync(accountId, config["Webull:TotalAssetCurrency"]);
     using var balance = JsonDocument.Parse(balanceJson);
     Console.WriteLine(JsonSerializer.Serialize(balance, indented));
+
+    Console.WriteLine();
+    Console.WriteLine($"GET https://{options.Host}/trading/assets/positions/list?account_id={accountId}");
+    var positionsJson = await client.GetAccountPositionsAsync(accountId);
+    using var positions = JsonDocument.Parse(positionsJson);
+    Console.WriteLine(JsonSerializer.Serialize(positions, indented));
+
+    Console.WriteLine();
+    Console.WriteLine($"GET https://{options.Host}/trading/orders/open-orders/list?account_id={accountId}");
+    var openOrdersJson = await client.GetOpenOrdersAsync(accountId);
+    using var openOrders = JsonDocument.Parse(openOrdersJson);
+    Console.WriteLine(JsonSerializer.Serialize(openOrders, indented));
     return 0;
 }
 catch (HttpRequestException ex)

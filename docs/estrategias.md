@@ -74,6 +74,19 @@ Del 1998-10-15 al 2022-11-30: 1,661 sesiones de mercado débil, 109 meses con se
 - Diagnóstico posterior, no decide: sin el descuento del 30% por salir de bolsa el resultado es el mismo. Ventaja de 0.08 en
   1998-2012 y de 0.65 en 2013-2022, pero también en ese tramo la caída fue mucho mayor que la de SPY (-51.9% contra -33.7%).
 
+### Variantes con stop y más tiempo (2026-12-25): descartadas
+
+Probadas solo con 1998-2012, con el resto en SPY (SPY: 73%, caída de -55%). Ninguna cumplió el criterio. El código no se conservó.
+
+| Stop | 20 sesiones | 40 sesiones | 60 sesiones |
+|---|---|---|---|
+| Sin stop | 91% (caída -68%) | 61% (-75%) | 242% (-62%) |
+| 10% | -49% (-87%) | -43% (-87%) | -32% (-84%) |
+| 20% | 22% (-75%) | 28% (-70%) | 36% (-69%) |
+
+- El stop evita las pérdidas de más de 50%, pero vende antes del rebote y las pérdidas pequeñas suman más.
+- 60 sesiones sin stop: ventaja de 0.29 puntos (límite inferior -0.21) y más caída que SPY. Con 40 pierde contra SPY: parece casualidad.
+
 ## Ideas para mercado fuerte (SPY sobre su media de 200): descartadas
 
 Probadas el 2026-12-25 con parámetros típicos fijados de antemano, una sola variante de cada una. Salida a las 20 sesiones.

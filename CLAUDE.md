@@ -115,6 +115,9 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
   2022 a 2024 se informa aparte. No cambiar la regla ni el criterio después de ver los datos completos.
 - Resultado de la prueba (2026-12-25): la Estrategia 1 **no aprueba** (ventaja de 0.25 puntos, caída de -68% contra -55% de SPY).
   No se construye el robot con esta idea. 1998-2024 ya se usó como examen de esta regla.
+- La Estrategia 1 con stop (10% o 20%) o hasta 60 sesiones tampoco pasó en 1998-2012; el stop empeora el resultado.
+- Costos de Webull en EE. UU. (https://www.webull.com/pricing, 2026-12-25): sin comisión en acciones y ETF; SEC 0.00206% del monto al
+  vender y CAT 0.000003 USD por acción. El 0.10% de las simulaciones es casi todo margen para la diferencia entre compra y venta.
 - Los backtests con datos de Webull engañan: no incluyen las empresas que quebraron. Usar Sharadar.
 - Los datos de Sharadar van en una base propia (`WebullApiTestSharadar`): al terminar la licencia basta con borrarla.
 
@@ -127,7 +130,7 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
         exacta y el resultado que cuenta como aprobado.
   - [x] Contratar un mes de Sharadar Prices con historial completo e importarlo (45.8 millones de velas, 9 minutos).
   - [x] Correr la prueba una sola vez (`simular sharadar`): **no aprueba**.
-  - [ ] **Siguiente paso:** que el usuario decida si se busca otra estrategia con los datos de Sharadar o se cierra el proyecto.
+  - [ ] **Siguiente paso:** segunda búsqueda, con 12 variantes en 1999-2012 y examen en 2013-2022 (`docs/busqueda-2.md`).
 - [ ] **Fases 4 a 7:** órdenes y riesgo, panel web, simulado en vivo y dinero real. Solo si la fase 3 aprueba.
 
 ### Orden del siguiente paso

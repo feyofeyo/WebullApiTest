@@ -70,6 +70,47 @@ public sealed class WebullClient : IDisposable
         return GetAsync("/trading/orders/open-orders/list", query, ct);
     }
 
+    /// <summary>
+    /// Historial de órdenes de una cuenta, paginado. Las órdenes de grupo vienen juntas, así que una página puede
+    /// traer más órdenes que el tamaño de página.
+    /// Ruta y parámetros del SDK oficial de Python: <c>webull/trade/trade/v3/order_operation_v3.py</c>
+    /// (<c>list_order_history</c>).
+    /// </summary>
+    /// <param name="accountId">Id de la cuenta, obtenido de <see cref="GetAccountListAsync"/>.</param>
+    /// <param name="startTime">Inicio del rango. Null para dejar que decida el servidor.</param>
+    /// <param name="endTime">Fin del rango. Null para dejar que decida el servidor.</param>
+    /// <param name="paginationKey">Clave de la página siguiente, tomada de la respuesta anterior. Null para la primera página.</param>
+    public Task<string> GetOrderHistoryAsync(
+        string accountId,
+        DateTimeOffset? startTime = null,
+        DateTimeOffset? endTime = null,
+        string? paginationKey = null,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        var query = new Dictionary<string, string> { ["account_id"] = accountId };
+        if (startTime is { } start)
+        {
+            query["start_time"] = FormatTime(start);
+        }
+        if (endTime is { } end)
+        {
+            query["end_time"] = FormatTime(end);
+        }
+        if (!string.IsNullOrEmpty(paginationKey))
+        {
+            query["pagination_key"] = paginationKey;
+        }
+        return GetAsync("/trading/orders/historical-orders/list", query, ct);
+    }
+
+    /// <summary>
+    /// UTC con milisegundos y <c>Z</c> literal: <c>2026-12-18T15:46:21.400Z</c>. Probado contra el sandbox: rechaza
+    /// <c>+0000</c>, <c>+00:00</c>, la versión sin milisegundos, epoch y fecha sola.
+    /// </summary>
+    internal static string FormatTime(DateTimeOffset time)
+        => time.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+
     public Task<string> GetAsync(string path, IDictionary<string, string>? query = null, CancellationToken ct = default)
         => SendAsync(HttpMethod.Get, path, query, null, ct);
 

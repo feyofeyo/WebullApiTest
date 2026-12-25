@@ -56,6 +56,10 @@ El cuerpo de un POST debe ser JSON compacto y enviarse exactamente igual a como 
 - `GetOpenOrdersAsync` → `GET /trading/orders/open-orders/list?account_id=…[&pagination_key=…]` (SDK nuevo
   `webull-inc/webull-openapi-python-sdk`, `webull/trade/request/v3/get_order_open_request_v2.py`; la versión
   con `page_size`/`last_client_order_id` está marcada como obsoleta).
+- `GetOrderHistoryAsync` → `GET /trading/orders/historical-orders/list?account_id=…[&start_time=…][&end_time=…][&pagination_key=…]`
+  (SDK nuevo, `OrderOperationV3.list_order_history`). Fechas en UTC con milisegundos y `Z` literal
+  (`2026-12-18T15:46:21.400Z`); probado contra el sandbox, que rechaza `+0000`, `+00:00`, sin milisegundos,
+  epoch y fecha sola (error 417 `OPENAPI_PARAM_ERR`).
 
 Ojo: el repo `webull-inc/openapi-python-sdk` está archivado y usa rutas antiguas (`/openapi/...`, `/trade/...`);
 la referencia vigente es `webull-inc/webull-openapi-python-sdk`.

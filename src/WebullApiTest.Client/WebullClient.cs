@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 
 namespace WebullApiTest.Client;
 
@@ -102,6 +103,70 @@ public sealed class WebullClient : IDisposable
             query["pagination_key"] = paginationKey;
         }
         return GetAsync("/trading/orders/historical-orders/list", query, ct);
+    }
+
+    /// <summary>Máximo de símbolos por petición de velas (el servidor rechaza más).</summary>
+    public const int MaxBarSymbols = 20;
+
+    /// <summary>Máximo de velas por símbolo y petición.</summary>
+    public const int MaxBarCount = 1200;
+
+    /// <summary>
+    /// Velas de acciones y ETFs, con precios ajustados por splits y dividendos (<c>PRE_ADJ</c>).
+    /// Ruta y parámetros del SDK oficial de Python: <c>webull/data/request/get_batch_historical_bars_request.py</c>.
+    /// </summary>
+    /// <param name="symbols">De 1 a <see cref="MaxBarSymbols"/> símbolos. Si uno no existe, falla la petición completa.</param>
+    /// <param name="timespan">Granularidad: <c>D</c>, <c>W</c>, <c>M60</c>, <c>M5</c>…</param>
+    /// <param name="count">Velas más recientes por símbolo, hasta <see cref="MaxBarCount"/>.</param>
+    public Task<string> GetStockBarsAsync(
+        IReadOnlyCollection<string> symbols, string timespan = "D", int count = MaxBarCount, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(symbols);
+        ArgumentOutOfRangeException.ThrowIfZero(symbols.Count, nameof(symbols));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(symbols.Count, MaxBarSymbols, nameof(symbols));
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MaxBarCount);
+        var body = JsonSerializer.Serialize(new
+        {
+            symbols,
+            category = "US_STOCK",
+            timespan,
+            count = count.ToString(CultureInfo.InvariantCulture),
+            adjust_type = "PRE_ADJ",
+        });
+        return PostAsync("/market-data/stocks/bars/list", body, ct: ct);
+    }
+
+    /// <summary>Sectores del mercado de EE. UU., paginados.</summary>
+    /// <param name="paginationKey">Clave de la página siguiente, tomada de la respuesta anterior. Null para la primera página.</param>
+    public Task<string> GetMarketSectorsAsync(string? paginationKey = null, CancellationToken ct = default)
+    {
+        var query = new Dictionary<string, string> { ["category"] = "US_STOCK" };
+        if (!string.IsNullOrEmpty(paginationKey))
+        {
+            query["pagination_key"] = paginationKey;
+        }
+        return GetAsync("/market-data/screeners/market-sectors/list", query, ct);
+    }
+
+    /// <summary>Acciones de un sector, de mayor a menor valor de mercado, paginadas.</summary>
+    /// <param name="sectorId">Id del sector, obtenido de <see cref="GetMarketSectorsAsync"/>.</param>
+    /// <param name="paginationKey">Clave de la página siguiente, tomada de la respuesta anterior. Null para la primera página.</param>
+    public Task<string> GetMarketSectorStocksAsync(string sectorId, string? paginationKey = null, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sectorId);
+        var query = new Dictionary<string, string>
+        {
+            ["sector_id"] = sectorId,
+            ["category"] = "US_STOCK",
+            ["sort_by"] = "MARKET_VALUE",
+            ["direction"] = "DESC",
+        };
+        if (!string.IsNullOrEmpty(paginationKey))
+        {
+            query["pagination_key"] = paginationKey;
+        }
+        return GetAsync("/market-data/screeners/market-sectors/get", query, ct);
     }
 
     /// <summary>

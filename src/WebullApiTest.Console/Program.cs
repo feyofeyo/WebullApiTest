@@ -1,8 +1,11 @@
-﻿using System.Text.Json;
+﻿using System.Globalization;
+using System.Text.Json;
 
 using Microsoft.Extensions.Configuration;
 
 using WebullApiTest.Client;
+using WebullApiTest.ConsoleApp;
+using WebullApiTest.Data;
 
 // Credenciales: user-secrets ("Webull:AppKey", "Webull:AppSecret") o variables de entorno (Webull__AppKey, ...).
 var config = new ConfigurationBuilder()
@@ -26,6 +29,20 @@ var indented = new JsonSerializerOptions { WriteIndented = true };
 
 try
 {
+    // dotnet run --project src/WebullApiTest.Console -- descargar [valor de mercado mínimo en USD]
+    if (args is ["descargar", ..])
+    {
+        var minMarketValue = 300_000_000m;
+        if (args.Length > 1 && !decimal.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out minMarketValue))
+        {
+            Console.WriteLine($"Valor de mercado no válido: {args[1]}. Ejemplo: descargar 300000000");
+            return 1;
+        }
+        await DownloadCommand.RunAsync(
+            client, options.Host, config.GetConnectionString("MarketData") ?? MarketDataStore.DefaultConnectionString, minMarketValue);
+        return 0;
+    }
+
     Console.WriteLine($"GET https://{options.Host}/trading/accounts/list");
     var accountsJson = await client.GetAccountListAsync();
     using var accounts = JsonDocument.Parse(accountsJson);

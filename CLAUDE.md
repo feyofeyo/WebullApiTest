@@ -3,12 +3,16 @@
 Proyecto de prueba para la **Webull OpenAPI** desde C#. Webull no publica SDK para .NET (solo Python, Java,
 Go y TypeScript), así que la firma de requests está implementada a mano en `WebullSigner`.
 
+**Objetivo:** averiguar si es viable un robot que compre acciones que cayeron y las venda al recuperarse (operaciones de
+días a semanas), y construirlo solo si la estrategia gana dinero en simulación.
+
 Este archivo es el contexto compartido del proyecto (viaja con git). Mantén al día la sección
 "Decisiones" cuando se acuerde algo nuevo.
 
 ## Stack
 
 - .NET 10, `HttpClient`, `Microsoft.Extensions.Configuration` (user-secrets + variables de entorno).
+- SQL Server Express (`.\SQLEXPRESS01`, base `WebullApiTest`) con `Microsoft.Data.SqlClient`, sin ORM.
 - **Pruebas:** xUnit.
 
 ## Estructura
@@ -16,8 +20,9 @@ Este archivo es el contexto compartido del proyecto (viaja con git). Mantén al 
 ```
 src/
   WebullApiTest.Client     Firma (WebullSigner), cliente HTTP (WebullClient) y opciones.
-  WebullApiTest.Console    Consola de pruebas contra la API.
-tests/  WebullApiTest.Client.Tests
+  WebullApiTest.Data       Descarga de velas diarias (MarketDataDownloader) y su almacén en SQL Server (MarketDataStore).
+  WebullApiTest.Console    Consola de pruebas contra la API y comando `descargar`.
+tests/  WebullApiTest.Client.Tests, WebullApiTest.Data.Tests
 ```
 
 ## Comandos
@@ -26,11 +31,17 @@ tests/  WebullApiTest.Client.Tests
 dotnet build WebullApiTest.sln
 dotnet test WebullApiTest.sln
 dotnet run --project src/WebullApiTest.Console
+# Descarga velas diarias a SQL Server (crea la base si no existe; se puede interrumpir y reanudar).
+# Argumento opcional: valor de mercado mínimo en USD (300000000 por defecto)
+dotnet run --project src/WebullApiTest.Console -- descargar
+# Las pruebas de MarketDataStore se omiten si no se define un servidor (crean y borran bases temporales)
+WEBULL_TEST_SQL='Server=.\SQLEXPRESS01;Integrated Security=true;TrustServerCertificate=true' dotnet test WebullApiTest.sln
 # Credenciales (sandbox / paperTrade, se piden en el Developer Console de Webull)
 dotnet user-secrets set "Webull:AppKey" "<key>" --project src/WebullApiTest.Console
 dotnet user-secrets set "Webull:AppSecret" "<secret>" --project src/WebullApiTest.Console
 # Opcionales: "Webull:Host" (por defecto api.sandbox.webull.com; prod api.webull.com), "Webull:AccessToken" (2FA),
-# "Webull:AccountId" (cuenta para el balance; por defecto la primera del listado), "Webull:TotalAssetCurrency" (p. ej. USD)
+# "Webull:AccountId" (cuenta para el balance; por defecto la primera del listado), "Webull:TotalAssetCurrency" (p. ej. USD),
+# "ConnectionStrings:MarketData" (por defecto la base WebullApiTest en .\SQLEXPRESS01)
 ```
 
 ## Firma (resumen)
@@ -61,6 +72,14 @@ El cuerpo de un POST debe ser JSON compacto y enviarse exactamente igual a como 
   (`2026-12-18T15:46:21.400Z`); probado contra el sandbox, que rechaza `+0000`, `+00:00`, sin milisegundos,
   epoch y fecha sola (error 417 `OPENAPI_PARAM_ERR`).
 
+- `GetStockBarsAsync` → `POST /market-data/stocks/bars/list` (máx. 20 símbolos y 1200 velas; un símbolo inexistente
+  hace fallar toda la petición con `INVALID_SYMBOL`). Historial: velas de minutos hasta 180 días, diarias hasta 1825.
+- `GetMarketSectorsAsync` / `GetMarketSectorStocksAsync` → `GET /market-data/screeners/market-sectors/list` y `/get`.
+
+Límites por endpoint: https://developer.webull.com/apis/docs/rate-limits (datos de mercado: 30/60 s en sandbox, 300/60 s en
+producción). El sandbox da los datos de acciones con 15 min de retraso. La API no ofrece acciones deslistadas, así que
+todo backtest con estos datos tiene sesgo de supervivencia.
+
 Ojo: el repo `webull-inc/openapi-python-sdk` está archivado y usa rutas antiguas (`/openapi/...`, `/trade/...`);
 la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
 
@@ -69,3 +88,16 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
 - Sin SDK oficial para C#: firma propia, validada con el ejemplo de la documentación (prueba unitaria).
 - Por defecto se usa el sandbox; las credenciales de sandbox y producción no son intercambiables.
 - Las credenciales nunca van en el repositorio: user-secrets o variables de entorno (`Webull__AppKey`).
+- Solo acciones. Crypto se descartó: Webull cobra ~1% de spread por lado, más de lo que ganaba cualquier variante probada.
+- Operaciones de días a semanas, no intradía. Configurable: % de caída, periodo, meta, stop y máximo de días.
+- Riesgo (valores iniciales, configurables): 10% de la cuenta por acción, máximo 8 posiciones, máximo 2 por sector y
+  ninguna posición abierta durante un reporte trimestral.
+- Las velas se guardan ajustadas por splits y dividendos; al guardar, lo anterior al lote se reescala.
+- Interfaz: Blazor Server, pero solo cuando haya una estrategia que gane. El robot será un servicio aparte de la pantalla.
+- Backtests: ajustar solo con datos hasta 2024 y reservar 2025-2026 para el examen final; comparar siempre con entrar sin
+  señal en las mismas fechas.
+- Fases: 1 datos, 2 simulador, 3 búsqueda de estrategia (punto de decisión), 4 órdenes y riesgo en sandbox, 5 panel web,
+  6 simulado en vivo, 7 dinero real.
+- Resultado de la primera búsqueda (2026-12-25, 120 variantes): ninguna ventaja demostrada. Única pista: comprar lo que
+  cae 10% más que su sector en 5 sesiones cuando SPY está bajo su media de 200 días (meta 10%, 20 sesiones, sin stop).
+  2025-2026 ya se usó como examen; para validarla hacen falta 15-20 años de datos con empresas deslistadas.

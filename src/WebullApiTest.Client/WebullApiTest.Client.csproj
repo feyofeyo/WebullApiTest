@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="WebullApiTest.Client.Tests" />
+    <InternalsVisibleTo Include="WebullApiTest.Data.Tests" />
   </ItemGroup>
 
 </Project>

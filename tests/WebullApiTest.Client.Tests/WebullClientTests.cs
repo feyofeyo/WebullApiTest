@@ -23,6 +23,42 @@ public class WebullClientTests
     }
 
     [Fact]
+    public async Task GetStockBarsAsync_envia_POST_con_precios_ajustados()
+    {
+        var handler = new CapturingHandler();
+        using var client = new WebullClient(Options, handler);
+
+        await client.GetStockBarsAsync(["AAPL", "KO"], count: 5);
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Equal("https://api.sandbox.webull.com/market-data/stocks/bars/list", request.RequestUri!.ToString());
+        Assert.True(request.Headers.Contains("x-signature"));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(21)]
+    public async Task GetStockBarsAsync_rechaza_una_cantidad_de_simbolos_no_valida(int count)
+    {
+        using var client = new WebullClient(Options, new CapturingHandler());
+        var symbols = Enumerable.Range(0, count).Select(i => $"S{i}").ToArray();
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.GetStockBarsAsync(symbols));
+    }
+
+    [Fact]
+    public async Task GetMarketSectorStocksAsync_pide_de_mayor_a_menor_valor()
+    {
+        var handler = new CapturingHandler();
+        using var client = new WebullClient(Options, handler);
+
+        await client.GetMarketSectorStocksAsync("7324", "abc");
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("?sector_id=7324&category=US_STOCK&sort_by=MARKET_VALUE&direction=DESC&pagination_key=abc", request.RequestUri!.Query);
+    }
+
+    [Fact]
     public async Task GetAccountBalanceAsync_incluye_moneda_si_se_indica()
     {
         var handler = new CapturingHandler();

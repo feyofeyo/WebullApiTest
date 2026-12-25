@@ -156,7 +156,6 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
 
 ### Pendientes (2026-12-25)
 
-- [ ] **Usuario:** cancelar la renovación de Sharadar (plan Prices mensual, contratado el 2026-12-25), si no lo ha hecho.
 - [x] **Usuario:** cambiar la clave de Sharadar (hecho el 2026-12-25).
 - [ ] **Usuario:** correr `seguir` al menos cada semana, después de las 16:30 de Nueva York.
 - [ ] **Usuario:** aprobar el criterio del seguimiento (revisar una sola vez, a las 100 operaciones cerradas).
@@ -165,7 +164,8 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
       **no crearla todavía**.
 - [ ] Nueva línea: estrategia con **opciones**, que el usuario verá en otro chat. Falta revisar qué datos históricos de opciones hay; los de
       Sharadar Prices no las incluyen. La decisión "Solo acciones" se tomó para la Estrategia 1.
-- [ ] Borrar los datos de Sharadar cuando el usuario lo pida, a más tardar 30 días después del fin de la suscripción: la base
+- [ ] Borrar los datos de Sharadar cuando el usuario lo pida, a más tardar 30 días después del fin de la suscripción (plan mensual
+      contratado el 2026-12-25; el usuario ya canceló la renovación): la base
       `WebullApiTestSharadar` y la carpeta `datos/sharadar`. Los resultados se conservan y el seguimiento no los necesita.
 
 Estado: ninguna estrategia ha aprobado y no se recomienda usar dinero real. La Estrategia 1 con las 50 líderes está en seguimiento simulado

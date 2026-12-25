@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\WebullApiTest.Client\WebullApiTest.Client.csproj" />
     <ProjectReference Include="..\WebullApiTest.Data\WebullApiTest.Data.csproj" />
+    <ProjectReference Include="..\WebullApiTest.Backtest\WebullApiTest.Backtest.csproj" />
   </ItemGroup>
 
   <ItemGroup>

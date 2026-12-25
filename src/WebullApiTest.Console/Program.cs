@@ -13,6 +13,27 @@ var config = new ConfigurationBuilder()
     .AddEnvironmentVariables()
     .Build();
 
+var marketData = config.GetConnectionString("MarketData") ?? MarketDataStore.DefaultConnectionString;
+var sharadar = config.GetConnectionString("Sharadar") ?? SharadarStore.DefaultConnectionString;
+
+// Comandos que no usan la API de Webull, así que no piden credenciales.
+switch (args)
+{
+    case ["importar-sharadar", var folder]:
+        return await BacktestCommands.ImportAsync(sharadar, folder);
+    case ["simular", "sharadar"]:
+        return await BacktestCommands.SimulateSharadarAsync(sharadar);
+    case ["buscar"]:
+        return await BacktestCommands.SearchAsync(sharadar);
+    case ["examinar"]:
+        return await BacktestCommands.ExamAsync(sharadar);
+    case ["simular", "webull"]:
+        return await BacktestCommands.SimulateWebullAsync(marketData, sharadar);
+    case ["importar-sharadar" or "simular", ..]:
+        Console.WriteLine("Uso: importar-sharadar <carpeta con los CSV o ZIP> | simular sharadar | simular webull | buscar | examinar");
+        return 1;
+}
+
 var options = new WebullOptions();
 config.GetSection("Webull").Bind(options);
 
@@ -38,8 +59,7 @@ try
             Console.WriteLine($"Valor de mercado no válido: {args[1]}. Ejemplo: descargar 300000000");
             return 1;
         }
-        await DownloadCommand.RunAsync(
-            client, options.Host, config.GetConnectionString("MarketData") ?? MarketDataStore.DefaultConnectionString, minMarketValue);
+        await DownloadCommand.RunAsync(client, options.Host, marketData, minMarketValue);
         return 0;
     }
 

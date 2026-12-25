@@ -10,9 +10,36 @@ public sealed class WebullClient : IDisposable
     private readonly HttpClient _http;
 
     public WebullClient(WebullOptions options)
+        : this(options, new HttpClientHandler())
+    {
+    }
+
+    /// <summary>Permite inyectar el handler (pruebas).</summary>
+    internal WebullClient(WebullOptions options, HttpMessageHandler handler)
     {
         _options = options;
-        _http = new HttpClient { BaseAddress = new Uri($"https://{options.Host}") };
+        _http = new HttpClient(handler) { BaseAddress = new Uri($"https://{options.Host}") };
+    }
+
+    /// <summary>Lista de cuentas disponibles en OpenAPI (cada una trae su <c>account_id</c>).</summary>
+    public Task<string> GetAccountListAsync(CancellationToken ct = default)
+        => GetAsync("/trading/accounts/list", ct: ct);
+
+    /// <summary>
+    /// Balance de una cuenta: activos totales, poder de compra y efectivo.
+    /// Ref: https://developer.webull.com/apis/docs/reference/account-balance
+    /// </summary>
+    /// <param name="accountId">Id de la cuenta, obtenido de <see cref="GetAccountListAsync"/>.</param>
+    /// <param name="totalAssetCurrency">Moneda del total de activos (p. ej. USD). Si es null, decide el servidor.</param>
+    public Task<string> GetAccountBalanceAsync(string accountId, string? totalAssetCurrency = null, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        var query = new Dictionary<string, string> { ["account_id"] = accountId };
+        if (!string.IsNullOrEmpty(totalAssetCurrency))
+        {
+            query["total_asset_currency"] = totalAssetCurrency;
+        }
+        return GetAsync("/trading/assets/balances/get", query, ct);
     }
 
     public Task<string> GetAsync(string path, IDictionary<string, string>? query = null, CancellationToken ct = default)

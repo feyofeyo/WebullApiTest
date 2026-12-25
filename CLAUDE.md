@@ -29,7 +29,8 @@ dotnet run --project src/WebullApiTest.Console
 # Credenciales (sandbox / paperTrade, se piden en el Developer Console de Webull)
 dotnet user-secrets set "Webull:AppKey" "<key>" --project src/WebullApiTest.Console
 dotnet user-secrets set "Webull:AppSecret" "<secret>" --project src/WebullApiTest.Console
-# Opcionales: "Webull:Host" (por defecto api.sandbox.webull.com; prod api.webull.com), "Webull:AccessToken" (2FA)
+# Opcionales: "Webull:Host" (por defecto api.sandbox.webull.com; prod api.webull.com), "Webull:AccessToken" (2FA),
+# "Webull:AccountId" (cuenta para el balance; por defecto la primera del listado), "Webull:TotalAssetCurrency" (p. ej. USD)
 ```
 
 ## Firma (resumen)
@@ -43,6 +44,13 @@ Ref: https://developer.webull.com/apis/docs/authentication/signature
 3. `Base64(HMAC-SHA256(appSecret + "&", texto))` → header `x-signature`. Además `x-version: v3`.
 
 El cuerpo de un POST debe ser JSON compacto y enviarse exactamente igual a como se firmó.
+
+## Endpoints implementados
+
+- `GetAccountListAsync` → `GET /trading/accounts/list`
+- `GetAccountBalanceAsync` → `GET /trading/assets/balances/get?account_id=…[&total_asset_currency=…]`
+  (parámetros tomados del SDK oficial de Python, `request/v2/get_account_balance_request.py`; la referencia
+  web no los lista). Ojo: el SDK usa `HKD` por defecto en `total_asset_currency`; aquí solo se envía si se indica.
 
 ## Decisiones
 

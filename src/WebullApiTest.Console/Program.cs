@@ -22,17 +22,63 @@ if (string.IsNullOrEmpty(options.AppKey) || string.IsNullOrEmpty(options.AppSecr
 }
 
 using var client = new WebullClient(options);
+var indented = new JsonSerializerOptions { WriteIndented = true };
 
-Console.WriteLine($"GET https://{options.Host}/trading/accounts/list");
 try
 {
-    var json = await client.GetAsync("/trading/accounts/list");
-    using var doc = JsonDocument.Parse(json);
-    Console.WriteLine(JsonSerializer.Serialize(doc, new JsonSerializerOptions { WriteIndented = true }));
+    Console.WriteLine($"GET https://{options.Host}/trading/accounts/list");
+    var accountsJson = await client.GetAccountListAsync();
+    using var accounts = JsonDocument.Parse(accountsJson);
+    Console.WriteLine(JsonSerializer.Serialize(accounts, indented));
+
+    // Cuenta a consultar: "Webull:AccountId" si está configurada; si no, la primera de la lista.
+    var accountId = config["Webull:AccountId"] ?? FindAccountId(accounts.RootElement);
+    if (string.IsNullOrEmpty(accountId))
+    {
+        Console.WriteLine("No se encontró ningún account_id en la lista de cuentas.");
+        return 1;
+    }
+
+    Console.WriteLine();
+    Console.WriteLine($"GET https://{options.Host}/trading/assets/balances/get?account_id={accountId}");
+    var balanceJson = await client.GetAccountBalanceAsync(accountId, config["Webull:TotalAssetCurrency"]);
+    using var balance = JsonDocument.Parse(balanceJson);
+    Console.WriteLine(JsonSerializer.Serialize(balance, indented));
     return 0;
 }
 catch (HttpRequestException ex)
 {
     Console.WriteLine($"Error: {ex.Message}");
     return 1;
+}
+
+// Busca el primer "account_id" en la respuesta (el formato exacto del listado no está documentado).
+static string? FindAccountId(JsonElement element)
+{
+    switch (element.ValueKind)
+    {
+        case JsonValueKind.Object:
+            foreach (var property in element.EnumerateObject())
+            {
+                if (property.Name == "account_id" && property.Value.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+                {
+                    return property.Value.ToString();
+                }
+                if (FindAccountId(property.Value) is { } found)
+                {
+                    return found;
+                }
+            }
+            break;
+        case JsonValueKind.Array:
+            foreach (var item in element.EnumerateArray())
+            {
+                if (FindAccountId(item) is { } found)
+                {
+                    return found;
+                }
+            }
+            break;
+    }
+    return null;
 }

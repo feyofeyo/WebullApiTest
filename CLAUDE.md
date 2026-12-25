@@ -51,6 +51,14 @@ El cuerpo de un POST debe ser JSON compacto y enviarse exactamente igual a como 
 - `GetAccountBalanceAsync` → `GET /trading/assets/balances/get?account_id=…[&total_asset_currency=…]`
   (parámetros tomados del SDK oficial de Python, `request/v2/get_account_balance_request.py`; la referencia
   web no los lista). Ojo: el SDK usa `HKD` por defecto en `total_asset_currency`; aquí solo se envía si se indica.
+- `GetAccountPositionsAsync` → `GET /trading/assets/positions/list?account_id=…` (sin paginación; SDK
+  `request/v2/get_account_positions_request.py`).
+- `GetOpenOrdersAsync` → `GET /trading/orders/open-orders/list?account_id=…[&pagination_key=…]` (SDK nuevo
+  `webull-inc/webull-openapi-python-sdk`, `webull/trade/request/v3/get_order_open_request_v2.py`; la versión
+  con `page_size`/`last_client_order_id` está marcada como obsoleta).
+
+Ojo: el repo `webull-inc/openapi-python-sdk` está archivado y usa rutas antiguas (`/openapi/...`, `/trade/...`);
+la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
 
 ## Decisiones
 

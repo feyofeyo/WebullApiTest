@@ -1,0 +1,36 @@
+# Revisión de cada pull request: build + pruebas.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (.NET)
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restaurar
+        run: dotnet restore WebullApiTest.sln
+
+      - name: Compilar
+        run: dotnet build WebullApiTest.sln --configuration Release --no-restore
+
+      - name: Pruebas
+        run: dotnet test WebullApiTest.sln --configuration Release --no-build --logger "console;verbosity=normal"

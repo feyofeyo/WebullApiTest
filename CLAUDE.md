@@ -1,0 +1,51 @@
+# WebullApiTest
+
+Proyecto de prueba para la **Webull OpenAPI** desde C#. Webull no publica SDK para .NET (solo Python, Java,
+Go y TypeScript), así que la firma de requests está implementada a mano en `WebullSigner`.
+
+Este archivo es el contexto compartido del proyecto (viaja con git). Mantén al día la sección
+"Decisiones" cuando se acuerde algo nuevo.
+
+## Stack
+
+- .NET 10, `HttpClient`, `Microsoft.Extensions.Configuration` (user-secrets + variables de entorno).
+- **Pruebas:** xUnit.
+
+## Estructura
+
+```
+src/
+  WebullApiTest.Client     Firma (WebullSigner), cliente HTTP (WebullClient) y opciones.
+  WebullApiTest.Console    Consola de pruebas contra la API.
+tests/  WebullApiTest.Client.Tests
+```
+
+## Comandos
+
+```bash
+dotnet build WebullApiTest.sln
+dotnet test WebullApiTest.sln
+dotnet run --project src/WebullApiTest.Console
+# Credenciales (sandbox / paperTrade, se piden en el Developer Console de Webull)
+dotnet user-secrets set "Webull:AppKey" "<key>" --project src/WebullApiTest.Console
+dotnet user-secrets set "Webull:AppSecret" "<secret>" --project src/WebullApiTest.Console
+# Opcionales: "Webull:Host" (por defecto api.sandbox.webull.com; prod api.webull.com), "Webull:AccessToken" (2FA)
+```
+
+## Firma (resumen)
+
+Ref: https://developer.webull.com/apis/docs/authentication/signature
+
+1. Query + headers `x-app-key`, `x-timestamp` (`yyyy-MM-ddTHH:mm:ssZ` UTC), `x-signature-algorithm`
+   (`HMAC-SHA256`), `x-signature-version` (`1.0`), `x-signature-nonce`, `host` → ordenados por nombre,
+   `name=value` unidos con `&`.
+2. `path & <pares> [& SHA256(body) en hex mayúsculas]`, todo URL-encoded.
+3. `Base64(HMAC-SHA256(appSecret + "&", texto))` → header `x-signature`. Además `x-version: v3`.
+
+El cuerpo de un POST debe ser JSON compacto y enviarse exactamente igual a como se firmó.
+
+## Decisiones
+
+- Sin SDK oficial para C#: firma propia, validada con el ejemplo de la documentación (prueba unitaria).
+- Por defecto se usa el sandbox; las credenciales de sandbox y producción no son intercambiables.
+- Las credenciales nunca van en el repositorio: user-secrets o variables de entorno (`Webull__AppKey`).

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Runtime.CompilerServices;
 
 using Microsoft.Data.SqlClient;
 
@@ -13,26 +14,7 @@ public sealed class MarketDataStore(string connectionString)
     /// <summary>Crea la base de datos y las tablas si no existen.</summary>
     public async Task InitializeAsync(CancellationToken ct = default)
     {
-        var builder = new SqlConnectionStringBuilder(connectionString);
-        var database = builder.InitialCatalog;
-        ArgumentException.ThrowIfNullOrWhiteSpace(database, nameof(connectionString));
-        builder.InitialCatalog = "master";
-
-        await using (var master = new SqlConnection(builder.ConnectionString))
-        {
-            await master.OpenAsync(ct).ConfigureAwait(false);
-            await using var create = new SqlCommand(
-                """
-                IF DB_ID(@name) IS NULL
-                BEGIN
-                    DECLARE @sql nvarchar(300) = N'CREATE DATABASE ' + QUOTENAME(@name);
-                    EXEC (@sql);
-                END
-                """, master);
-            create.Parameters.AddWithValue("@name", database);
-            await create.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-        }
-
+        await SqlDatabase.CreateIfMissingAsync(connectionString, ct).ConfigureAwait(false);
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
         await ExecuteAsync(connection, null,
             """
@@ -162,6 +144,21 @@ public sealed class MarketDataStore(string connectionString)
                 reader.GetDecimal(1), reader.GetDecimal(2), reader.GetDecimal(3), reader.GetDecimal(4), reader.GetInt64(5)));
         }
         return bars;
+    }
+
+    /// <summary>Todas las velas guardadas, por símbolo y fecha.</summary>
+    public async IAsyncEnumerable<DailyBar> ReadAllBarsAsync([EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        await using var command = new SqlCommand(
+            "SELECT Symbol, Date, [Open], High, Low, [Close], Volume FROM dbo.DailyBars ORDER BY Symbol, Date", connection)
+        { CommandTimeout = 0 };
+        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            yield return new DailyBar(reader.GetString(0), DateOnly.FromDateTime(reader.GetDateTime(1)),
+                reader.GetDecimal(2), reader.GetDecimal(3), reader.GetDecimal(4), reader.GetDecimal(5), reader.GetInt64(6));
+        }
     }
 
     /// <summary>Momento (UTC) de la última actualización de las acciones con sector. Null si no hay ninguna.</summary>

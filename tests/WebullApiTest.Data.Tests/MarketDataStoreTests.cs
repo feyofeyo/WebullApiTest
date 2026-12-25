@@ -9,7 +9,7 @@ namespace WebullApiTest.Data.Tests;
 /// </summary>
 public sealed class MarketDataStoreTests : IAsyncLifetime
 {
-    private static readonly string? Server = Environment.GetEnvironmentVariable("WEBULL_TEST_SQL");
+    private static readonly string? Server = SqlFactAttribute.Server;
     private readonly string _database = "WebullApiTest_pruebas_" + Guid.NewGuid().ToString("N");
     private MarketDataStore _store = null!;
 
@@ -81,15 +81,4 @@ public sealed class MarketDataStoreTests : IAsyncLifetime
 
     private static DailyBar Bar(string symbol, int day, decimal price)
         => new(symbol, new DateOnly(2026, 1, day), price, price, price, price, 100);
-
-    private sealed class SqlFactAttribute : FactAttribute
-    {
-        public SqlFactAttribute()
-        {
-            if (Server is null)
-            {
-                Skip = "Define WEBULL_TEST_SQL para probar contra SQL Server.";
-            }
-        }
-    }
 }

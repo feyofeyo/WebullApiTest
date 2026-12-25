@@ -20,9 +20,11 @@ Este archivo es el contexto compartido del proyecto (viaja con git). Mantén al 
 ```
 src/
   WebullApiTest.Client     Firma (WebullSigner), cliente HTTP (WebullClient) y opciones.
-  WebullApiTest.Data       Descarga de velas diarias (MarketDataDownloader) y su almacén en SQL Server (MarketDataStore).
-  WebullApiTest.Console    Consola de pruebas contra la API y comando `descargar`.
-tests/  WebullApiTest.Client.Tests, WebullApiTest.Data.Tests
+  WebullApiTest.Data       Descarga de velas diarias (MarketDataDownloader) y su almacén en SQL Server (MarketDataStore);
+                           importador de los CSV de Sharadar (SharadarCsv, SharadarStore).
+  WebullApiTest.Backtest   Simulador sin acceso a red: regla (ReboundStrategy), cuenta (Portfolio), criterio (Evaluation).
+  WebullApiTest.Console    Consola de pruebas contra la API y comandos `descargar`, `importar-sharadar` y `simular`.
+tests/  WebullApiTest.Client.Tests, WebullApiTest.Data.Tests, WebullApiTest.Backtest.Tests
 ```
 
 ## Comandos
@@ -34,14 +36,20 @@ dotnet run --project src/WebullApiTest.Console
 # Descarga velas diarias a SQL Server (crea la base si no existe; se puede interrumpir y reanudar).
 # Argumento opcional: valor de mercado mínimo en USD (300000000 por defecto)
 dotnet run --project src/WebullApiTest.Console -- descargar
-# Las pruebas de MarketDataStore se omiten si no se define un servidor (crean y borran bases temporales)
+# Importa los archivos stocks*, funds*, tickers* y actions* (.csv o .zip) de Sharadar; reemplaza lo que hubiera
+dotnet run -c Release --project src/WebullApiTest.Console -- importar-sharadar <carpeta>
+# Estrategia 1 con el criterio aprobado. "webull" usa las velas de Webull (años ya vistos) y sirve para comprobar el simulador
+dotnet run -c Release --project src/WebullApiTest.Console -- simular sharadar
+dotnet run -c Release --project src/WebullApiTest.Console -- simular webull
+# Las pruebas de MarketDataStore y SharadarStore se omiten si no se define un servidor (crean y borran bases temporales)
 WEBULL_TEST_SQL='Server=.\SQLEXPRESS01;Integrated Security=true;TrustServerCertificate=true' dotnet test WebullApiTest.sln
 # Credenciales (sandbox / paperTrade, se piden en el Developer Console de Webull)
 dotnet user-secrets set "Webull:AppKey" "<key>" --project src/WebullApiTest.Console
 dotnet user-secrets set "Webull:AppSecret" "<secret>" --project src/WebullApiTest.Console
 # Opcionales: "Webull:Host" (por defecto api.sandbox.webull.com; prod api.webull.com), "Webull:AccessToken" (2FA),
 # "Webull:AccountId" (cuenta para el balance; por defecto la primera del listado), "Webull:TotalAssetCurrency" (p. ej. USD),
-# "ConnectionStrings:MarketData" (por defecto la base WebullApiTest en .\SQLEXPRESS01)
+# "ConnectionStrings:MarketData" (por defecto la base WebullApiTest en .\SQLEXPRESS01),
+# "ConnectionStrings:Sharadar" (por defecto la base WebullApiTestSharadar)
 ```
 
 ## Firma (resumen)
@@ -101,25 +109,51 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
 - Resultado de la primera búsqueda (2026-12-25, 120 variantes): ninguna ventaja demostrada. Única pista: comprar lo que
   cae 10% más que su sector en 5 sesiones cuando SPY está bajo su media de 200 días (meta 10%, 20 sesiones, sin stop).
   2025-2026 ya se usó como examen; para validarla hacen falta 15-20 años de datos con empresas deslistadas.
+- La pista se llama **Estrategia 1: Rebote en mercado débil**. Reglas, resultados e ideas descartadas en `docs/estrategias.md`;
+  revisarlo antes de probar otra idea y anotar ahí cada una, también las que fallen.
+- Regla y criterio de la Estrategia 1 aprobados por el usuario el 2026-12-25. Decide 1998 a noviembre de 2022; de diciembre de
+  2022 a 2024 se informa aparte. No cambiar la regla ni el criterio después de ver los datos completos.
+- Los datos de Sharadar van en una base propia (`WebullApiTestSharadar`): al terminar la licencia basta con borrarla.
 
 ## Plan de trabajo
 
 - [x] **Fase 1. Datos:** velas diarias de Webull en SQL Server (comando `descargar`).
 - [ ] **Fases 2 y 3. Simulador y búsqueda:** en curso. La primera búsqueda se hizo con código temporal, fuera del repo.
-  - [ ] **Siguiente paso:** importador de los CSV de Sharadar Prices y prueba de la pista, desarrollados con su muestra
+  - [x] Importador de los CSV de Sharadar Prices y prueba de la pista, desarrollados con su muestra
         gratuita de 30 empresas (https://sharadar.com/sample). Antes de ver datos completos, dejar escritos aquí la regla
         exacta y el resultado que cuenta como aprobado.
-  - [ ] Cuando lo anterior funcione, contratar un mes de Sharadar Prices con historial completo (39 USD, lo decide el
+  - [ ] **Siguiente paso:** contratar un mes de Sharadar Prices con historial completo (39 USD, lo decide el
         usuario), descargar y cancelar la renovación.
-  - [ ] Correr la prueba una sola vez con 1998-2024. Si no aprueba, no se construye el robot con esta idea.
+  - [ ] Correr la prueba una sola vez (`simular sharadar`). Si no aprueba, no se construye el robot con esta idea.
 - [ ] **Fases 4 a 7:** órdenes y riesgo, panel web, simulado en vivo y dinero real. Solo si la fase 3 aprueba.
 
 ### Orden del siguiente paso
 
-1. Revisar el formato de la muestra y comparar sus precios con los de Webull que ya están en la base.
-2. Proponer la regla exacta y el criterio de aprobación, esperar el visto bueno del usuario y anotarlos aquí.
-3. Programar el importador y el simulador, con sus pruebas.
+1. Revisar el formato de la muestra y comparar sus precios con los de Webull que ya están en la base. **Hecho** (ver
+   "Formato de Sharadar").
+2. Proponer la regla exacta y el criterio de aprobación, esperar el visto bueno del usuario y anotarlos aquí. **Hecho**
+   (`docs/estrategias.md`).
+3. Programar el importador y el simulador, con sus pruebas. **Hecho.** `simular webull` reproduce el cálculo previo (107
+   operaciones, 90.8% sola, 192.4% con SPY).
 4. Decir si ya conviene contratar el mes de Sharadar. No contratar ni pagar nada sin que el usuario lo decida.
+
+### Formato de Sharadar
+
+Revisado el 2026-12-25 con la muestra (clave pública `test-api-key`, `https://api.sharadar.com/v1.0/data/<tabla>?format=csv`,
+máximo 10,000 filas por petición, `skip` para paginar). Docs: https://sharadar.com/docs/stocks
+
+- `stocks` y `funds` (SPY está en `funds`): `ticker,date,open,high,low,close,volume,closeadj,closeunadj,lastupdated`.
+- OHLC y volumen van ajustados solo por splits. Para ajustar también por dividendos y spinoffs, multiplicar OHLC por
+  `closeadj / close` (el volumen no). El mínimo de 5 USD debe usar `closeunadj`, el precio real de ese día.
+- `tickers`: 21,107 valores en `table=stocks`, 14,840 deslistados. `sector` tiene 11 valores e `industry` unos 145; son los
+  actuales, no los históricos. `category` permite descartar las preferentes.
+- `actions` trae el motivo de salida: `acquisitionby`, `mergerto`, `bankruptcyliquidation`, `regulatorydelisting`,
+  `voluntarydelisting`, `delisted`. Los reportes trimestrales (`events`) no vienen en el plan Prices.
+- Comparación con Webull (30 empresas y SPY, 1,200 sesiones): diferencia mediana del cierre 0.01%. Los errores vistos son de
+  Webull: KO sin ajustar del 2023-06-15 al 2023-09-13 (saltos falsos de ~11%), HON sin el spinoff de 2025-10-30 y con el
+  volumen mal ajustado (x4) antes de su split inverso de 2026. La primera búsqueda se hizo con esos datos.
+- Descarga completa: `https://api.sharadar.com/v1.0/data/<tabla>?api_key=<clave>&years=full` (redirige a un .zip; `stocks` pesa
+  ~950 MB). Estimado a partir de una importación de 3.8 millones de velas (36 s, 390 MB): menos de 10 minutos y ~5 GB.
 
 ### Cómo se hizo la primera búsqueda
 

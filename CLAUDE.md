@@ -101,3 +101,19 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
 - Resultado de la primera búsqueda (2026-12-25, 120 variantes): ninguna ventaja demostrada. Única pista: comprar lo que
   cae 10% más que su sector en 5 sesiones cuando SPY está bajo su media de 200 días (meta 10%, 20 sesiones, sin stop).
   2025-2026 ya se usó como examen; para validarla hacen falta 15-20 años de datos con empresas deslistadas.
+
+## Plan de trabajo
+
+- [x] **Fase 1. Datos:** velas diarias de Webull en SQL Server (comando `descargar`).
+- [ ] **Fases 2 y 3. Simulador y búsqueda:** en curso. La primera búsqueda se hizo con código temporal, fuera del repo.
+  - [ ] **Siguiente paso:** importador de los CSV de Sharadar Prices y prueba de la pista, desarrollados con su muestra
+        gratuita de 30 empresas (https://sharadar.com/sample). Antes de ver datos completos, dejar escritos aquí la regla
+        exacta y el resultado que cuenta como aprobado.
+  - [ ] Cuando lo anterior funcione, contratar un mes de Sharadar Prices con historial completo (39 USD, lo decide el
+        usuario), descargar y cancelar la renovación.
+  - [ ] Correr la prueba una sola vez con 1998-2024. Si no aprueba, no se construye el robot con esta idea.
+- [ ] **Fases 4 a 7:** órdenes y riesgo, panel web, simulado en vivo y dinero real. Solo si la fase 3 aprueba.
+
+Licencia de Sharadar (https://sharadar.com/terms): uso personal; con plan mensual hay que borrar los datos en los 30 días
+siguientes al fin de la suscripción (los resultados se conservan). No subir los datos al repo ni enviar tablas completas a
+servicios de IA.

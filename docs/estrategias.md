@@ -9,7 +9,7 @@ Se usaron los 11 sectores de Sharadar (`tickers.sector`).
 
 ## Estrategia 1: Rebote en mercado débil
 
-**Estado (2026-12-25):** regla y criterio aprobados por el usuario. Falta probarla con los datos desde 1998.
+**Estado (2026-12-25):** **descartada.** No aprobó la prueba con los datos desde 1998.
 
 Compra acciones que cayeron mucho más que su sector cuando el mercado está débil, y las vende al rebotar.
 
@@ -53,6 +53,26 @@ Detalles fijados al programarla (`Evaluation`, comando `simular sharadar`):
 - Punto 3: la señal paga 0.30% y la base 0.10%, así que resta 0.2 puntos a la ventaja.
 - Punto 4: el costo de 0.30% y la tolerancia de 2 puntos los aprobó el usuario después, también antes de ver los datos completos.
 - Las acciones suspendidas no se pueden vender hasta que vuelven a cotizar.
+
+### Resultado (2026-12-25): NO APRUEBA
+
+Del 1998-10-15 al 2022-11-30: 1,661 sesiones de mercado débil, 109 meses con señales, 13,265 acciones cargadas (con deslistadas).
+
+| | Total | Anual | Mayor caída |
+|---|---|---|---|
+| Comprar y mantener SPY | 493.0% | 7.7% | -55.2% |
+| Estrategia 1 sola | 83.9% | 2.6% | -62.0% |
+| Estrategia 1 + SPY | 667.9% | 8.8% | -68.1% |
+| Estrategia 1 + SPY, costo de 0.30% | 480.9% | 7.6% | -71.2% |
+
+- Punto 1, no: ventaja de 0.25 puntos (se pedían 0.5), límite inferior -0.02.
+- Punto 2, sí: 0.21 sin el mejor año. Punto 3, sí: 0.05.
+- Punto 4, no: con costo de 0.30% gana menos que SPY, y la caída es 13 a 16 puntos mayor.
+- 1,392 operaciones, media de 0.89%, 69% ganadoras, la peor -93.8%.
+- Aparte, 2022-12 a 2024 tampoco cumple ningún punto: ventaja de -0.46 y 48.3% contra 48.6% de SPY. Con Webull ese periodo
+  parecía bueno porque no trae las empresas que quebraron (Silicon Valley Bank y Signature cayeron más de 99%).
+- Diagnóstico posterior, no decide: sin el descuento del 30% por salir de bolsa el resultado es el mismo. Ventaja de 0.08 en
+  1998-2012 y de 0.65 en 2013-2022, pero también en ese tramo la caída fue mucho mayor que la de SPY (-51.9% contra -33.7%).
 
 ## Ideas para mercado fuerte (SPY sobre su media de 200): descartadas
 

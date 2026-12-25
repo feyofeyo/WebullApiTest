@@ -113,6 +113,9 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
   revisarlo antes de probar otra idea y anotar ahí cada una, también las que fallen.
 - Regla y criterio de la Estrategia 1 aprobados por el usuario el 2026-12-25. Decide 1998 a noviembre de 2022; de diciembre de
   2022 a 2024 se informa aparte. No cambiar la regla ni el criterio después de ver los datos completos.
+- Resultado de la prueba (2026-12-25): la Estrategia 1 **no aprueba** (ventaja de 0.25 puntos, caída de -68% contra -55% de SPY).
+  No se construye el robot con esta idea. 1998-2024 ya se usó como examen de esta regla.
+- Los backtests con datos de Webull engañan: no incluyen las empresas que quebraron. Usar Sharadar.
 - Los datos de Sharadar van en una base propia (`WebullApiTestSharadar`): al terminar la licencia basta con borrarla.
 
 ## Plan de trabajo
@@ -122,9 +125,9 @@ la referencia vigente es `webull-inc/webull-openapi-python-sdk`.
   - [x] Importador de los CSV de Sharadar Prices y prueba de la pista, desarrollados con su muestra
         gratuita de 30 empresas (https://sharadar.com/sample). Antes de ver datos completos, dejar escritos aquí la regla
         exacta y el resultado que cuenta como aprobado.
-  - [ ] **Siguiente paso:** contratar un mes de Sharadar Prices con historial completo (39 USD, lo decide el
-        usuario), descargar y cancelar la renovación.
-  - [ ] Correr la prueba una sola vez (`simular sharadar`). Si no aprueba, no se construye el robot con esta idea.
+  - [x] Contratar un mes de Sharadar Prices con historial completo e importarlo (45.8 millones de velas, 9 minutos).
+  - [x] Correr la prueba una sola vez (`simular sharadar`): **no aprueba**.
+  - [ ] **Siguiente paso:** que el usuario decida si se busca otra estrategia con los datos de Sharadar o se cierra el proyecto.
 - [ ] **Fases 4 a 7:** órdenes y riesgo, panel web, simulado en vivo y dinero real. Solo si la fase 3 aprueba.
 
 ### Orden del siguiente paso
